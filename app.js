@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const { metrics, versions } = window.re2020;
+  const { metrics, versions, insulation } = window.re2020;
   const byId = (id) => document.getElementById(id);
   const sheet = document.querySelector(".sheet");
   const viewport = byId("viewport");
@@ -12,6 +12,10 @@
   const resetView = byId("reset-view");
   const labelsToggle = byId("labels-toggle");
   const play = byId("play");
+  const inspector = byId("insulation-inspector");
+  const overview = byId("insulation-overview");
+  const detailChoices = byId("insulation-choices");
+  const readout = byId("insulation-readout");
   const fullscreen = byId("fullscreen");
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const format = new Intl.NumberFormat("en", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -22,6 +26,7 @@
   };
   let version = 0;
   let sectionOverride = null;
+  let detail = null;
   let playing = false;
   let timer;
   let house;
@@ -82,12 +87,45 @@
     Math.max(...versions.flatMap((item) => item.results[index])) * 1.07);
   const displayDelta = (value) => `${value < 0 ? "−" : "+"}${format.format(Math.abs(value))}`;
   const displayedTenths = (value) => Math.round(value * 10);
+  const detailButtons = insulation.map((item) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = item.label;
+    button.setAttribute("aria-pressed", "false");
+    button.addEventListener("click", () => selectDetail(item));
+    detailChoices.append(button);
+    return button;
+  });
+
+  function showInsulation() {
+    inspector.hidden = version !== 1;
+    viewport.dataset.insulation = detail?.key || "";
+    overview.setAttribute("aria-pressed", String(!detail));
+    detailButtons.forEach((button, index) => {
+      button.setAttribute("aria-pressed", String(insulation[index] === detail));
+    });
+    if (detail) {
+      const change = document.createElement("strong");
+      change.textContent = detail.change;
+      readout.replaceChildren(change, document.createTextNode(` · ${detail.description}`));
+    } else {
+      readout.textContent = "Select a construction to highlight it. The indicators show the complete V1 package.";
+    }
+  }
+
+  function selectDetail(item) {
+    if (playing) setPlaying(false);
+    detail = item;
+    sectionOverride = item ? true : null;
+    showInsulation();
+    showView(true);
+  }
 
   function showView(animate) {
     const item = versions[version];
     const preset = sectionOverride === null ? "guided" : sectionOverride
       ? (version === 5 ? "thermal" : "cutaway") : "exterior";
-    const active = house?.setView(item, version, preset, animate) || item.view;
+    const active = house?.setView(item, version, preset, animate, detail) || item.view;
     const section = active === "cutaway" || active === "thermal";
     viewport.dataset.view = active;
     sectionToggle.setAttribute("aria-pressed", String(section));
@@ -95,22 +133,23 @@
     house?.showLabels(section && labelsToggle.getAttribute("aria-pressed") === "true");
     byId("grade-key").hidden = !section || !house;
     byId("view-name").textContent = viewNames[active];
-    byId("scene").setAttribute("aria-label", `${viewNames[active]} schematic of V${version}. ${item.feature}. ${item.detail}.`);
+    const feature = detail ? `${detail.label}. ${detail.change}` : `${item.feature}. ${item.detail}`;
+    byId("scene").setAttribute("aria-label", `${viewNames[active]} schematic of V${version}. ${feature}.`);
   }
 
   function selectVersion(index, initial = false) {
     if (index < 0 || index >= versions.length || (index === version && !initial)) return;
     version = index;
     sectionOverride = null;
+    detail = null;
     const item = versions[version];
     const versionLabel = `V${version}`;
     sheet.dataset.version = versionLabel;
-    sheet.style.setProperty("--accent", item.accent);
     byId("step-version").textContent = versionLabel;
     byId("step-title").textContent = item.title;
     byId("step-description").textContent = item.description;
     byId("step-tradeoff").textContent = item.tradeoff || "";
-    byId("step-tradeoff").hidden = !item.tradeoff;
+    byId("step-tradeoff").hidden = !item.tradeoff || version === 1;
     byId("feature-detail").textContent = item.detail;
 
     let passCount = 0;
@@ -154,6 +193,7 @@
     if (!initial) {
       byId("announcement").textContent = `${versionLabel}, ${item.title}. ${passCount} of six indicators within limits. Glazed bay area ${short ? "is below" : "meets"} the minimum.`;
     }
+    showInsulation();
     showView(!initial);
   }
 
@@ -205,13 +245,15 @@
   });
 
   sectionToggle.addEventListener("click", () => {
+    if (detail) {
+      detail = null;
+      showInsulation();
+    }
     sectionOverride = sectionToggle.getAttribute("aria-pressed") === "false";
     showView(true);
   });
-  resetView.addEventListener("click", () => {
-    sectionOverride = null;
-    showView(true);
-  });
+  resetView.addEventListener("click", () => selectDetail(null));
+  overview.addEventListener("click", () => selectDetail(null));
   labelsToggle.addEventListener("click", () => {
     const enabled = labelsToggle.getAttribute("aria-pressed") === "false";
     labelsToggle.setAttribute("aria-pressed", String(enabled));

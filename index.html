@@ -76,6 +76,14 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
           </button>
         </div>
+        <section class="insulation-inspector" id="insulation-inspector" aria-labelledby="insulation-title" hidden>
+          <div class="insulation-heading">
+            <h3 id="insulation-title">Insulation details</h3>
+            <button type="button" class="overview" id="insulation-overview" aria-pressed="true">Overview</button>
+          </div>
+          <div class="insulation-choices" id="insulation-choices" role="group" aria-labelledby="insulation-title"></div>
+          <p class="insulation-readout" id="insulation-readout" aria-live="polite"></p>
+        </section>
         <nav class="stepper" aria-label="Design versions">
           <ol class="steps" id="steps"></ol>
         </nav>

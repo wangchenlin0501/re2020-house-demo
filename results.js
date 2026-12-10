@@ -1,6 +1,14 @@
 "use strict";
 
 window.re2020 = {
+  insulation: [
+    { key: "facade", label: "Exterior walls", change: "8 → 20 cm EPS", description: "Added inside the exposed ground-floor façades. The west party wall keeps its existing construction.", camera: [10, 10, 20], focus: [-0.3, 1.65, -1.2], size: 12.2 },
+    { key: "floor", label: "Ground floor", change: "6 → 16 cm EPS", description: "Insulation below the heated floor over the crawlspace and unheated basement.", camera: [11, 5.5, 23], focus: [-0.9, 0.04, 1.25], size: 11.6 },
+    { key: "attic", label: "Attic ceiling", change: "8.1 → 40 cm rock wool", description: "The insulation belongs to the ceiling below the unheated attic.", camera: [11, 14, 19], focus: [0, 2.45, -1.45], size: 11.7 },
+    { key: "leisure", label: "Leisure room", change: "4 → 20 cm EPS", description: "Added to the exterior walls around the heated basement leisure room.", camera: [23, 8, 9.5], focus: [3.7, -0.5, -2.0], size: 8.8 },
+    { key: "basement", label: "Basement partitions", change: "4 → 10 cm EPS", description: "Added at the boundary between the heated leisure room and the unheated basement spaces.", camera: [22, 7, 11], focus: [3.1, -0.56, -1.8], size: 9.2 },
+    { key: "stairs", label: "Stairwell partitions", change: "0 → 10 cm EPS", description: "Added where heated ground-floor rooms meet the unheated stairwell.", camera: [18, 12, 14], focus: [4.1, 0.97, 0.33], size: 8.2 },
+  ],
   metrics: [
     { name: "Bbio", unit: "pts", series: "Bbio" },
     { name: "DH", unit: "°C·h", series: "DH" },
@@ -11,7 +19,7 @@ window.re2020 = {
   ],
   versions: [
     {
-      label: "Baseline", title: "Course baseline", view: "exterior", accent: "#4b625d",
+      label: "Baseline", title: "Course baseline", view: "exterior",
       description: "Three indicators exceed their limits. The glazed bay area also falls short of its minimum.",
       feature: "Course baseline", detail: "8 cm wall insulation · 50/40 °C radiators",
       results: [[151.6, 73.3], [940.4, 1250], [99.3, 73.9], [99.3, 54.2], [127.3285, 157.6407], [335.5984, 515.5202]],
@@ -20,7 +28,7 @@ window.re2020 = {
       camera: [14, 12, 20], size: 14.8,
     },
     {
-      label: "Insulation", title: "Thicker insulation", view: "cutaway", accent: "#91600c",
+      label: "Insulation", title: "Thicker insulation", view: "cutaway",
       description: "Stronger insulation brings Bbio and Cep below their limits. Cep,nr still exceeds its limit.",
       feature: "Insulation layers at the heated envelope",
       detail: "20 cm wall EPS · 16 cm floor EPS · 40 cm attic mineral wool · 10 cm insulated partitions",
@@ -32,7 +40,7 @@ window.re2020 = {
       camera: [15, 11.3, 22], size: 14.6,
     },
     {
-      label: "Shutters", title: "Motorized shutters", view: "exterior", accent: "#355f78",
+      label: "Shutters", title: "Motorized shutters", view: "exterior",
       description: "Nine PVC shutters reduce summer discomfort by 175.7 °C·h.",
       tradeoff: "Construction carbon rises by about 48 kg CO₂e/m².",
       feature: "Motorized roller shutters", detail: "Nine glazed openings",
@@ -43,7 +51,7 @@ window.re2020 = {
       camera: [14, 8, 19], size: 14.25,
     },
     {
-      label: "Glazing", title: "Wider south glazing", view: "south", accent: "#875323",
+      label: "Glazing", title: "Wider south glazing", view: "south",
       description: "Widening the living-room opening brings the glazed bay area above the Article 23.2 minimum.",
       tradeoff: "Summer discomfort increases slightly, by 0.7 °C·h.",
       feature: "South living-room opening", detail: "1.30 m → 1.80 m wide",
@@ -54,7 +62,7 @@ window.re2020 = {
       camera: [-0.5, 4.25, 23], size: 7.4,
     },
     {
-      label: "Solar PV", title: "Rooftop solar PV", view: "roof", accent: "#2f507e",
+      label: "Solar PV", title: "Rooftop solar PV", view: "roof",
       description: "Solar PV reduces Cep,nr to 55.3. That is still 2.0 kWhₚₑ/m²·yr above the limit.",
       tradeoff: "PV adds construction carbon. The PV adjustment raises its limit from 514.0 to 596.1 kg CO₂e/m².",
       feature: "South-facing solar array", detail: "6.0 kWp · 32.28 m² · 18° tilt",
@@ -65,7 +73,7 @@ window.re2020 = {
       camera: [11, 16, 17], size: 13.9,
     },
     {
-      label: "Heating", title: "Low-temperature heating", view: "thermal", accent: "#9b4834",
+      label: "Heating", title: "Low-temperature heating", view: "thermal",
       description: "The heat pump and underfloor heating bring Cep,nr to 46.3, 13.1% below its limit.",
       tradeoff: "All six indicators meet their limits and the glazed bay area meets its minimum.",
       feature: "Alféa Extensa S 5 heat pump", detail: "35/30 °C underfloor heating · COP 4.74 at A7/W35",

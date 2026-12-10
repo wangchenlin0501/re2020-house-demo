@@ -17,8 +17,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   controls.maxPolarAngle = Math.PI * 0.49;
   controls.minZoom = 0.6;
   controls.maxZoom = 3;
-  scene.add(new T.HemisphereLight(0xfffdf6, 0xa2ada7, 1.02));
-  const sunlight = new T.DirectionalLight(0xfff9f0, 0.52);
+  scene.add(new T.HemisphereLight(0xffffff, 0xaeaeae, 1.00));
+  const sunlight = new T.DirectionalLight(0xffffff, 0.55);
   sunlight.position.set(-5, 11, 8);
   scene.add(sunlight);
 
@@ -37,21 +37,62 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const roofAngle = Math.atan2(roofRise, roofRun);
   const roofSpan = Math.hypot(roofRun, roofRise);
   const wallThickness = 0.16;
+  const slabThickness = 0.17;
+  const slabBottom = mainY - slabThickness;
+  const basementWallHeight = slabBottom - basementY;
   const vector = (coords) => new T.Vector3(...coords);
   const asLinear = (color) => new T.Color(color).convertSRGBToLinear();
-  const material = (color) => new T.MeshStandardMaterial({ color: asLinear(color), roughness: 0.94 });
+  const material = (color, surface = {}) => new T.MeshStandardMaterial({
+    color: asLinear(color), roughness: 0.94, ...surface,
+  });
+
+  function surfaceTexture(seed, density, brush = false) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 192;
+    const context = canvas.getContext("2d");
+    const textureData = context.createImageData(canvas.width, canvas.height);
+    let randomSeed = seed;
+    for (let row = 0; row < canvas.height; row += 1) {
+      for (let column = 0; column < canvas.width; column += 1) {
+        randomSeed = (1664525 * randomSeed + 1013904223) >>> 0;
+        const noise = randomSeed / 4294967296 - 0.5;
+        const ripple = Math.sin(column * 0.29 + Math.cos(row * 0.06) * 1.65);
+        const height = 223 + noise * density + ripple * (brush ? 9 : 2);
+        const offset = (row * canvas.width + column) * 4;
+        textureData.data[offset] = height;
+        textureData.data[offset + 1] = height;
+        textureData.data[offset + 2] = height;
+        textureData.data[offset + 3] = 255;
+      }
+    }
+    context.putImageData(textureData, 0, 0);
+    return new T.CanvasTexture(canvas);
+  }
+
+  const plaster = surfaceTexture(83, 24);
+  const concrete = surfaceTexture(71, 44);
+  const soilGrain = surfaceTexture(39, 67);
+  const woodGrain = surfaceTexture(23, 12, true);
   const colors = {
-    wall: material(0xf1f1e9), foundation: material(0xe3e6dc), slab: material(0xe8eae1),
-    roof: material(0xcfd4ca), seam: material(0xa6b1a7), warm: material(0xe5cc9b),
-    glass: material(0x71928c), frame: material(0xf2f1e9), door: material(0xb9a68c),
-    shutter: material(0x71879a), shutterSlat: material(0x526978),
+    wall: material(0xf5f4f2, { bumpMap: plaster, bumpScale: 0.010 }),
+    foundation: material(0xcdccca, { bumpMap: concrete, bumpScale: 0.021 }),
+    slab: material(0xe8e7e5, { bumpMap: concrete, bumpScale: 0.012 }),
+    roof: material(0xa6a39f, { bumpMap: plaster, bumpScale: 0.019 }),
+    seam: material(0x95928e),
+    glass: material(0x849196, { roughness: 0.29, metalness: 0.06 }),
+    frame: material(0xf7f6f3, { roughness: 0.56 }),
+    door: material(0xb3a18e, { bumpMap: woodGrain, bumpScale: 0.023, roughness: 0.71 }),
+    shutter: material(0x6f808d, { roughness: 0.46 }), shutterSlat: material(0x596873),
     insulation: material(0xdeae57), solar: material(0x38517b),
-    solarLine: material(0x6982a1), machine: material(0xe2e6df), fan: material(0x54645d),
-    heated: material(0xeed8c9), cold: material(0xd8e2df),
-    earth: material(0xb9a68e), ground: material(0xd6cbb6), screed: material(0xe6e1d6),
+    solarLine: material(0x6982a1), machine: material(0xe3e3e1), fan: material(0x545454),
+    heated: material(0xeed8c9), cold: material(0xdadada),
+    earth: material(0xb2aaa0, { bumpMap: soilGrain, bumpScale: 0.045 }),
+    ground: material(0xdedbd5, { bumpMap: soilGrain, bumpScale: 0.021 }),
+    screed: material(0xd9d7d4, { bumpMap: concrete, bumpScale: 0.032 }),
   };
-  const edgeMaterial = new T.LineBasicMaterial({ color: asLinear(0x45574f), transparent: true, opacity: 0.51 });
-  const strongEdge = new T.LineBasicMaterial({ color: asLinear(0x34493e), transparent: true, opacity: 0.70 });
+  const edgeMaterial = new T.LineBasicMaterial({ color: asLinear(0x555555), transparent: true, opacity: 0.31 });
+  const strongEdge = new T.LineBasicMaterial({ color: asLinear(0x5c5c5c), transparent: true, opacity: 0.48 });
+  const roofLine = new T.LineBasicMaterial({ color: asLinear(0x62615f), transparent: true, opacity: 0.34 });
   const group = (parent) => {
     const object = new T.Group();
     parent.add(object);
@@ -120,9 +161,9 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   shadowCanvas.width = shadowCanvas.height = 128;
   const shadowContext = shadowCanvas.getContext("2d");
   const shadowGradient = shadowContext.createRadialGradient(64, 64, 25, 64, 64, 63);
-  shadowGradient.addColorStop(0, "rgba(61, 55, 42, .24)");
-  shadowGradient.addColorStop(0.65, "rgba(61, 55, 42, .11)");
-  shadowGradient.addColorStop(1, "rgba(61, 55, 42, 0)");
+  shadowGradient.addColorStop(0, "rgba(60, 60, 60, .21)");
+  shadowGradient.addColorStop(0.65, "rgba(60, 60, 60, .10)");
+  shadowGradient.addColorStop(1, "rgba(60, 60, 60, 0)");
   shadowContext.fillStyle = shadowGradient;
   shadowContext.fillRect(0, 0, 128, 128);
   const shadow = new T.Mesh(new T.PlaneGeometry(plotWidth + 7, plotDepth + 6),
@@ -136,7 +177,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     const centerX = (minX + maxX) / 2, centerZ = (minZ + maxZ) / 2;
     const cap = 0.036;
     box(layer, [soilWidth, top - cap - earthBottom, soilDepth], [centerX, (earthBottom + top - cap) / 2, centerZ], colors.earth, null);
-    box(layer, [soilWidth, cap, soilDepth], [centerX, top - cap / 2, centerZ], colors.ground, edgeMaterial);
+    box(layer, [soilWidth, cap, soilDepth], [centerX, top - cap / 2, centerZ], colors.ground, null);
   }
 
   soil(terrain, site.west, left, site.back, site.front);
@@ -161,37 +202,43 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   ramp.position.x = -0.98;
   ramp.rotation.y = Math.PI / 2;
 
-  const grade = new T.LineDashedMaterial({ color: asLinear(0x876b4f), dashSize: 0.19, gapSize: 0.115 });
+  for (const jamb of [3.69, 4.88]) {
+    box(terrain, [0.09, 1.04, 0.55], [jamb, -0.50, north - 0.275], colors.foundation);
+  }
+  box(terrain, [1.29, 1.04, 0.07], [4.285, -0.50, north - 0.515], colors.foundation);
+
+  const grade = new T.LineDashedMaterial({ color: asLinear(0x686868), dashSize: 0.19, gapSize: 0.115 });
   line(sectionGrade, [[left, 0.012, site.front + 0.02], [split + 0.03, 0.012, site.front + 0.02],
     [split + 0.03, 0.012, south + 0.045], [right + 0.055, 0.012, south + 0.045],
     [right + 0.055, 0.012, north + 0.56]], grade).computeLineDistances();
-  const hatchPaint = new T.LineBasicMaterial({ color: asLinear(0x89765f), transparent: true, opacity: 0.48 });
+  const hatchPaint = new T.LineBasicMaterial({ color: asLinear(0x77716a), transparent: true, opacity: 0.44 });
   for (let height = earthBottom + 0.26; height < -0.2; height += 0.26) {
     for (let along = south + 0.10; along < site.front - 0.23; along += 0.27) {
       line(sectionGrade, [[split + 0.004, height, along], [split + 0.004, height + 0.16, along + 0.17]], hatchPaint);
     }
   }
 
-  const neighborPaint = new T.MeshStandardMaterial({ color: asLinear(0xd8e1d9), transparent: true, opacity: 0.45, depthWrite: false });
-  const neighborEdge = new T.LineBasicMaterial({ color: asLinear(0x798c81), transparent: true, opacity: 0.55, depthWrite: false });
-  box(neighbors, [4.1, 2.5, 7.72], [left - 2.13, mainY + 1.25, -0.08], neighborPaint, neighborEdge);
+  const neighborPaint = new T.MeshStandardMaterial({ color: asLinear(0xe0e0e0), transparent: true, opacity: 0.43, depthWrite: false });
+  const neighborEdge = new T.LineBasicMaterial({ color: asLinear(0x808080), transparent: true, opacity: 0.49, depthWrite: false });
+  box(neighbors, [4.1, ceiling, 7.72], [left - 2.13, ceiling / 2, -0.08], neighborPaint, neighborEdge);
   ridge(neighbors, left - 2.13, 4.1, ceiling, 1.23, 3.86, neighborPaint, neighborEdge);
 
-  box(base, [width, 0.17, depth], [0, mainY - 0.085, 0], colors.slab, strongEdge);
-  box(base, [right - split, 0.16, depth], [(right + split) / 2, basementY - 0.08, 0], colors.foundation);
+  box(base, [width + wallThickness, slabThickness, depth + wallThickness], [0, mainY - slabThickness / 2, 0], colors.slab, null);
+  box(base, [right - split + wallThickness, 0.16, depth + wallThickness], [(right + split) / 2, basementY - 0.08, 0], colors.foundation, null);
   box(base, [split - left, 0.50, 0.14], [(left + split) / 2, 0.25, north], colors.foundation);
   const crawlFront = box(base, [split - left, 0.50, 0.14], [(left + split) / 2, 0.25, south], colors.foundation);
   box(base, [0.14, 0.50, depth], [left, 0.25, 0], colors.foundation);
-  box(base, [0.16, 2.32, depth], [split, basementY + 1.16, 0], colors.foundation);
+  const basementWallY = basementY + basementWallHeight / 2;
+  box(base, [wallThickness, basementWallHeight, depth], [split, basementWallY, 0], colors.foundation, null);
 
-  const basementSouth = box(base, [right - split, 2.32, wallThickness], [(right + split) / 2, basementY + 1.16, south], colors.foundation);
-  const basementEast = box(base, [wallThickness, 2.32, depth], [right, basementY + 1.16, 0], colors.foundation);
+  const basementSouth = box(base, [right - split, basementWallHeight, wallThickness], [(right + split) / 2, basementWallY, south], colors.foundation, null);
+  const basementEast = box(base, [wallThickness, basementWallHeight, depth], [right, basementWallY, 0], colors.foundation, null);
   const walls = {
     south: { axis: "x", fixed: south, sign: 1, low: left, high: right, bottom: mainY, height: 2.50 },
     north: { axis: "x", fixed: north, sign: -1, low: left, high: right, bottom: mainY, height: 2.50 },
     east: { axis: "z", fixed: right, sign: 1, low: north, high: south, bottom: mainY, height: 2.50 },
     west: { axis: "z", fixed: left, sign: -1, low: north, high: south, bottom: mainY, height: 2.50 },
-    basement: { axis: "x", fixed: north, sign: -1, low: split, high: right, bottom: basementY, height: 2.32 },
+    basement: { axis: "x", fixed: north, sign: -1, low: split, high: right, bottom: basementY, height: basementWallHeight },
   };
   const openings = {
     south: [
@@ -280,7 +327,6 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     line(layers.wall, [
       world(wall, wall.low, 0, wallThickness / 2), world(wall, wall.low, wall.height, wallThickness / 2),
       world(wall, wall.high, wall.height, wallThickness / 2), world(wall, wall.high, 0, wallThickness / 2),
-      world(wall, wall.low, 0, wallThickness / 2),
     ], edgeMaterial);
   }
 
@@ -314,26 +360,37 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   for (const direction of [-1, 1]) {
     const panel = box(roof, [width + 0.40, 0.14, roofSpan], [0, ceiling + roofRise / 2, direction * roofRun / 2], colors.roof, strongEdge);
     panel.rotation.x = direction * roofAngle;
-    for (let seam = -5.7; seam <= 5.71; seam += 0.60) {
-      box(panel, [0.021, 0.02, roofSpan - 0.05], [seam, 0.076, 0], colors.seam, null);
+    const courses = 13;
+    const course = (roofSpan - 0.06) / courses;
+    const tileWidth = 0.34;
+    const tileEdges = [];
+    for (let row = 0; row < courses; row += 1) {
+      const start = -roofSpan / 2 + 0.03 + row * course;
+      if (row > 0) {
+        tileEdges.push(vector([-width / 2 - 0.15, 0.074, start]), vector([width / 2 + 0.15, 0.074, start]));
+      }
+      for (let column = -width / 2 - (row % 2) * tileWidth / 2; column < width / 2 + 0.12; column += tileWidth) {
+        tileEdges.push(vector([column, 0.074, start]), vector([column, 0.074, start + course]));
+      }
     }
+    panel.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(tileEdges), roofLine));
   }
   box(roof, [width + 0.44, 0.09, 0.17], [0, ceiling + roofRise + 0.10, 0], colors.roof, strongEdge);
 
   const insulationParts = [];
-  function insulationBox(sizes, center, axis, proportion) {
+  function insulationBox(key, sizes, center, axis, proportion) {
     const part = box(insulation, sizes, center, colors.insulation);
-    insulationParts.push({ part, axis, proportion });
+    insulationParts.push({ part, key, axis, proportion });
   }
 
-  function insulatedFacade(side, from, to, top, baseline) {
+  function insulatedFacade(key, side, from, to, top, baseline) {
     const wall = walls[side];
     const upright = wall.axis === "x" ? "z" : "x";
     const wallPiece = (start, end, lower, upper) => {
       if (end - start < 0.012 || upper - lower < 0.012) return;
       const part = facadeBox(insulation, wall, end - start, upper - lower, 0.20,
         (start + end) / 2, (upper + lower) / 2, -0.18, colors.insulation);
-      insulationParts.push({ part, axis: upright, proportion: baseline });
+      insulationParts.push({ part, key, axis: upright, proportion: baseline });
     };
     let cursor = from;
     for (const opening of openings[side]) {
@@ -348,20 +405,21 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     wallPiece(cursor, to, 0, top);
   }
 
-  insulatedFacade("north", left + 0.19, right - 0.10, 2.26, 0.40);
-  insulatedFacade("south", left + 0.19, right - 0.10, 0.20, 0.40);
-  insulatedFacade("east", north + 0.18, south - 0.17, 0.20, 0.40);
-  insulatedFacade("basement", 2.50, right - 0.09, 2.24, 0.20);
-  insulationBox([0.20, 0.22, 3.37], [right - 0.18, basementY + 0.17, -2.37], "x", 0.20);
-  insulationBox([0.10, 1.10, 3.42], [2.50, basementY + 0.56, -2.36], "x", 0.40);
-  insulationBox([3.56, 1.10, 0.10], [4.34, basementY + 0.56, -0.70], "z", 0.40);
-  insulationBox([0.10, 1.18, 2.31], [4.27, mainY + 0.60, 0.51], "x", 0.04);
-  insulationBox([1.66, 1.18, 0.10], [5.26, mainY + 0.60, -0.74], "z", 0.04);
-  insulationBox([1.66, 1.18, 0.10], [5.26, mainY + 0.60, 1.76], "z", 0.04);
-  insulationBox([width - 0.42, 0.40, 0.82], [0.10, ceiling - 0.18, north + 0.54], "y", 0.2025);
-  insulationBox([split - left - 0.19, 0.16, depth - 0.22], [(left + split) / 2 + 0.02, mainY - 0.24, 0], "y", 0.375);
-  insulationBox([right - split - 0.18, 0.16, south + 0.56], [(right + split) / 2, mainY - 0.24, (south - 0.56) / 2], "y", 0.375);
-  insulationBox([2.35 - split, 0.16, 3.46], [(2.35 + split) / 2, mainY - 0.24, -2.38], "y", 0.375);
+  insulatedFacade("facade", "north", left + 0.19, right - 0.10, 2.26, 0.40);
+  insulatedFacade("facade", "south", left + 0.19, right - 0.10, 0.20, 0.40);
+  insulatedFacade("facade", "east", north + 0.18, south - 0.17, 0.20, 0.40);
+  insulatedFacade("leisure", "basement", 2.50, right - 0.09, 2.24, 0.20);
+  insulationBox("leisure", [0.20, 0.22, 3.37], [right - 0.18, basementY + 0.17, -2.37], "x", 0.20);
+  insulationBox("basement", [0.10, 1.10, 3.42], [2.50, basementY + 0.56, -2.36], "x", 0.40);
+  insulationBox("basement", [3.56, 1.10, 0.10], [4.34, basementY + 0.56, -0.70], "z", 0.40);
+  insulationBox("stairs", [0.10, 1.18, 2.31], [4.27, mainY + 0.60, 0.51], "x", 0.04);
+  insulationBox("stairs", [1.66, 1.18, 0.10], [5.26, mainY + 0.60, -0.74], "z", 0.04);
+  insulationBox("stairs", [1.66, 1.18, 0.10], [5.26, mainY + 0.60, 1.76], "z", 0.04);
+  insulationBox("attic", [width - 0.42, 0.40, 0.82], [0.10, ceiling - 0.18, north + 0.54], "y", 0.2025);
+  const floorInsulationY = slabBottom - 0.08;
+  insulationBox("floor", [split - left - 0.19, 0.16, depth], [(left + split) / 2 + 0.02, floorInsulationY, 0], "y", 0.375);
+  insulationBox("floor", [right - split - 0.18, 0.16, south + 0.56], [(right + split) / 2, floorInsulationY, (south - 0.56) / 2], "y", 0.375);
+  insulationBox("floor", [2.35 - split, 0.16, 3.46], [(2.35 + split) / 2, floorInsulationY, -2.38], "y", 0.375);
 
   const panelAngle = Math.PI * 18 / 180;
   const panelWidth = 1.0;
@@ -481,6 +539,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     thermal: { view: "thermal", camera: [14, 16, 17], focus: [-1.1, 0.55, -0.19], size: 14.6 },
   };
   let currentVersion = 0;
+  let detailKey = null;
+  let growInsulation = false;
   let activeView = "exterior";
   let currentWidth = 1.30;
   let frameWidth = 1;
@@ -531,8 +591,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     }
     shutters.visible = currentVersion >= 2;
     insulation.visible = currentVersion >= 1 && cut;
-    for (const { part } of insulationParts) {
-      part.material = currentVersion === 1 ? colors.insulation : colors.foundation;
+    for (const { part, key } of insulationParts) {
+      part.material = currentVersion === 1 && (!detailKey || detailKey === key) ? colors.insulation : colors.foundation;
     }
     solar.visible = currentVersion >= 4 && !cut;
     heating.visible = currentVersion >= 5;
@@ -542,9 +602,11 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     coldZones.visible = activeView === "thermal";
   }
 
-  function setView(presentation, version, preset, animate) {
+  function setView(presentation, version, preset, animate, detail) {
+    growInsulation = version === 1 && (currentVersion !== 1 || detailKey !== (detail?.key || null));
     currentVersion = version;
-    const destination = presets[preset] || presentation;
+    detailKey = detail?.key || null;
+    const destination = detail ? { ...detail, view: "cutaway" } : presets[preset] || presentation;
     activeView = destination.view;
     const now = performance.now();
     stateStart = animate && !motionPreference.matches ? now : now - 4000;
@@ -573,8 +635,9 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     for (const layer of Object.values(facade)) shutterPanels.push(...layer.panels);
     const drop = currentVersion === 2 ? Math.max(0.008, stage * 0.78) : 0.12;
     shutterPanels.forEach((panel) => { panel.scale.y = drop; });
-    for (const { part, axis, proportion } of insulationParts) {
-      part.scale[axis] = currentVersion === 1 ? proportion + (1 - proportion) * stage : 1;
+    for (const { part, key, axis, proportion } of insulationParts) {
+      const selected = growInsulation && (!detailKey || key === detailKey);
+      part.scale[axis] = selected ? proportion + (1 - proportion) * stage : 1;
     }
     solar.position.y = currentVersion === 4 ? (1 - stage) * 1.0 : 0;
     solarFlow.visible = currentVersion === 4 && elapsed > 620 && elapsed < 2100 && !motionPreference.matches;
