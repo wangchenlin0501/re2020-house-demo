@@ -21,13 +21,7 @@
         <h1>RE2020 house</h1>
         <p>Design evolution <span aria-hidden="true">/</span> V0 to V5</p>
       </div>
-      <div class="top-actions">
-        <div class="mode-group" role="group" aria-label="Interaction mode">
-          <button type="button" class="mode" data-mode="present" aria-pressed="true">Present</button>
-          <button type="button" class="mode" data-mode="explore" aria-pressed="false">Explore</button>
-        </div>
-        <button type="button" id="fullscreen" class="frame-button">Fullscreen</button>
-      </div>
+      <button type="button" id="fullscreen" class="frame-button">Fullscreen</button>
     </header>
 
     <div class="workbench">
@@ -43,51 +37,54 @@
             <span class="north-arrow" id="north-arrow"></span><span>N</span>
           </div>
           <p class="webgl-message" id="webgl-message" hidden>3D is unavailable in this browser. The six scenario results are still available.</p>
-          <div class="scene-note" id="scene-note">
-            <span class="scene-key" aria-hidden="true"></span>
-            <div><strong id="feature-name">Course baseline</strong><small id="feature-detail">8 cm wall insulation · 50/40 °C radiators</small></div>
-          </div>
-          <div class="view-tools" id="view-tools" hidden>
-            <label for="view-select">View</label>
-            <select id="view-select">
-              <option value="guided">Step view</option>
-              <option value="exterior">Exterior</option>
-              <option value="cutaway">Cutaway</option>
-              <option value="thermal">Thermal zones</option>
-              <option value="south">South</option>
-              <option value="north">North</option>
-            </select>
-            <button type="button" id="labels-toggle" aria-pressed="false">Room labels</button>
+          <div class="grade-key" id="grade-key" hidden><span aria-hidden="true"></span>Ground level ±0.00 m</div>
+          <div class="view-tools" id="view-tools" aria-label="Model controls">
+            <button type="button" id="section-toggle" aria-pressed="false">Section</button>
+            <button type="button" id="labels-toggle" aria-pressed="false" disabled>Room labels</button>
+            <button type="button" id="reset-view">Reset view</button>
           </div>
         </div>
         <figcaption>
           <span>Schematic 3D reconstruction based on project plans</span>
-          <span id="interaction-hint">Use <kbd>←</kbd> <kbd>→</kbd> to step through the design</span>
+          <span>Drag to rotate · scroll or pinch to zoom</span>
         </figcaption>
       </figure>
 
-      <section class="results" aria-labelledby="step-title">
-        <div class="step-copy">
-          <div class="step-meta"><span id="step-version">V0</span><span id="pass-count">3 of 6 within limits</span></div>
-          <h2 id="step-title">Course baseline</h2>
-          <p id="step-description">Three indicators exceed their limits. The glazed bay area also falls short of its minimum.</p>
-          <p class="step-tradeoff" id="step-tradeoff" hidden></p>
-        </div>
-        <div class="results-header"><h3>RE2020 indicators</h3><span>Result / limit</span></div>
+      <section class="results" aria-labelledby="results-title">
+        <div class="results-title"><h2 id="results-title">RE2020 indicators</h2><span id="pass-count">3 of 6 within limits</span></div>
+        <div class="results-header"><span>Indicator</span><span>Result / limit</span></div>
         <dl class="metrics" id="metrics"></dl>
         <div class="article" id="article">
           <div><h3>Glazed bay area</h3><small id="article-reference">Art. 23.2 · minimum area</small></div>
           <div class="article-value"><strong id="article-value"></strong><small id="article-status"></small></div>
         </div>
         <p class="data-caption">Precomputed Pléiades results for the six scenarios.</p>
+        <p class="step-tradeoff" id="step-tradeoff" hidden></p>
+      </section>
+
+      <section class="story" aria-labelledby="step-title">
+        <div class="chapter">
+          <button type="button" class="step-arrow" id="previous" aria-label="Previous version">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+          </button>
+          <div class="step-copy">
+            <div class="chapter-heading"><span id="step-version">V0</span><h2 id="step-title">Course baseline</h2></div>
+            <p id="step-description">Three indicators exceed their limits. The glazed bay area also falls short of its minimum.</p>
+            <p id="feature-detail" class="feature-detail">8 cm wall insulation · 50/40 °C radiators</p>
+          </div>
+          <button type="button" class="step-arrow" id="next" aria-label="Next version">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
+          </button>
+        </div>
+        <nav class="stepper" aria-label="Design versions">
+          <ol class="steps" id="steps"></ol>
+        </nav>
+        <div class="story-actions">
+          <button type="button" id="play" class="play-button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 10 7-10 7z"/></svg><span>Play sequence</span></button>
+          <span class="keys"><kbd>←</kbd> <kbd>→</kbd> Step <kbd>Space</kbd> Play / pause</span>
+        </div>
       </section>
     </div>
-
-    <nav class="stepper" aria-label="Design versions">
-      <button type="button" class="step-arrow" id="previous" aria-label="Previous version">←</button>
-      <ol class="steps" id="steps"></ol>
-      <button type="button" class="step-arrow" id="next" aria-label="Next version">→</button>
-    </nav>
     <p class="sr-only" id="announcement" role="status" aria-atomic="true"></p>
     <noscript><p>Enable JavaScript to view the 3D model and scenario results.</p></noscript>
   </main>

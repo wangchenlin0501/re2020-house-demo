@@ -4,8 +4,8 @@ A presentation companion showing six fixed design scenarios, from the course bas
 
 Open `index.html` in a WebGL-enabled browser, or serve this directory as a static site. All runtime assets are included and the page makes no network requests. There is no build step.
 
-- Use **← / →** or the timeline to change versions.
-- **Present** uses guided camera views. **Explore** enables orbit, zoom, alternate views and room labels.
+- Use **← / →** or the timeline to change versions. **Space** plays or pauses the sequence.
+- Drag to orbit and scroll or pinch to zoom at any step. **Section** reveals the below-grade rooms and **Reset view** returns to the step's camera.
 - Dark ticks in the indicator bars mark the limit for the selected version. The bars use a fixed scale for each indicator across versions.
 - The Article 23.2 area check appears separately from the six indicators. The model is a schematic reconstruction.
 
