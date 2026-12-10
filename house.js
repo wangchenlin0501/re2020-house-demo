@@ -74,19 +74,23 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const soilGrain = surfaceTexture(39, 67);
   const woodGrain = surfaceTexture(23, 12, true);
   const colors = {
-    wall: material(0xf5f4f2, { bumpMap: plaster, bumpScale: 0.010 }),
-    foundation: material(0xcdccca, { bumpMap: concrete, bumpScale: 0.021 }),
+    wall: material(0xebe0cb, { bumpMap: plaster, bumpScale: 0.012 }),
+    interior: material(0xf3ebdf, { bumpMap: plaster, bumpScale: 0.008 }),
+    foundation: material(0xbab5a8, { bumpMap: concrete, bumpScale: 0.021 }),
     slab: material(0xe8e7e5, { bumpMap: concrete, bumpScale: 0.012 }),
-    roof: material(0xa6a39f, { bumpMap: plaster, bumpScale: 0.019 }),
-    glass: material(0x849196, { roughness: 0.29, metalness: 0.06 }),
-    frame: material(0xf7f6f3, { roughness: 0.56 }),
-    door: material(0xb3a18e, { bumpMap: woodGrain, bumpScale: 0.023, roughness: 0.71 }),
+    roof: material(0x986858, { bumpMap: plaster, bumpScale: 0.019 }),
+    glass: material(0x728a92, { roughness: 0.27, metalness: 0.08 }),
+    frame: material(0x494945, { roughness: 0.51 }),
+    door: material(0x9d795e, { bumpMap: woodGrain, bumpScale: 0.022, roughness: 0.71 }),
+    oak: material(0xbc946c, { bumpMap: woodGrain, bumpScale: 0.011 }),
+    metal: material(0x39464d, { metalness: 0.34, roughness: 0.36 }),
+    wellGlass: material(0x9fc3ca, { transparent: true, opacity: 0.32, depthWrite: false, roughness: 0.14, metalness: 0.08 }),
     shutter: material(0x346694, { roughness: 0.46 }), shutterSlat: material(0x24496e),
     insulation: material(0xdeae57), solar: material(0x38517b),
     solarLine: material(0x6982a1), machine: material(0xe3e3e1), fan: material(0x545454),
     heated: material(0xeed8c9), cold: material(0xdadada),
-    earth: material(0xb2aaa0, { bumpMap: soilGrain, bumpScale: 0.045 }),
-    ground: material(0xdedbd5, { bumpMap: soilGrain, bumpScale: 0.021 }),
+    earth: material(0xa28b73, { bumpMap: soilGrain, bumpScale: 0.045 }),
+    ground: material(0x9da578, { bumpMap: soilGrain, bumpScale: 0.025 }),
     screed: material(0xd9d7d4, { bumpMap: concrete, bumpScale: 0.032 }),
     paving: material(0xa6a6a4, { bumpMap: concrete, bumpScale: 0.022 }),
     garageDoor: material(0x606468, { roughness: 0.55 }),
@@ -94,7 +98,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   };
   const edgeMaterial = new T.LineBasicMaterial({ color: asLinear(0x555555), transparent: true, opacity: 0.31 });
   const strongEdge = new T.LineBasicMaterial({ color: asLinear(0x5c5c5c), transparent: true, opacity: 0.48 });
-  const roofLine = new T.LineBasicMaterial({ color: asLinear(0x62615f), transparent: true, opacity: 0.34 });
+  const roofLine = new T.LineBasicMaterial({ color: asLinear(0x71463b), transparent: true, opacity: 0.32 });
   const group = (parent) => {
     const object = new T.Group();
     parent.add(object);
@@ -116,6 +120,15 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     parent.add(item);
     return item;
   };
+  function rod(parent, start, end, radius, paint) {
+    const from = vector(start);
+    const to = vector(end);
+    const direction = to.clone().sub(from);
+    const piece = mesh(parent, new T.CylinderGeometry(radius, radius, direction.length(), 8), paint, null);
+    piece.position.copy(from.addScaledVector(direction, 0.5));
+    piece.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), direction.normalize());
+    return piece;
+  }
   const removeContents = (layer) => {
     layer.traverse((item) => item.geometry?.dispose());
     layer.clear();
@@ -220,14 +233,53 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     side.rotation.y = Math.PI / 2;
     side.position.x = edge;
   }
-  const roofOfWell = 0.055;
-  const wellSideHeight = roofOfWell - well.level;
-  const wellSideY = (roofOfWell + well.level) / 2;
+  const wellRim = 0.095;
+  const wellSideHeight = wellRim - well.level;
+  const wellSideY = (wellRim + well.level) / 2;
   for (const jamb of [wellLeft + 0.056, wellRight - 0.056]) {
     box(terrain, [0.11, wellSideHeight, well.depth], [jamb, wellSideY, north - well.depth / 2], colors.foundation);
   }
   box(terrain, [well.width, wellSideHeight, 0.09], [well.center, wellSideY, north - well.depth + 0.045], colors.foundation);
   box(terrain, [well.width - 0.18, 0.025, well.depth - 0.08], [well.center, well.level + 0.012, north - well.depth / 2], colors.screed, null);
+  const hatch = group(terrain);
+  const hingeZ = north - 0.115;
+  const hatchDepth = well.depth - 0.075;
+  const curbWidth = well.width + 0.08;
+  const drainZ = north - well.depth + 0.09;
+  box(hatch, [curbWidth, 0.065, 0.115], [well.center, wellRim + 0.022, north - well.depth + 0.037], colors.screed);
+  for (const edge of [wellLeft + 0.027, wellRight - 0.027]) {
+    box(hatch, [0.105, 0.065, well.depth - 0.046], [edge, wellRim + 0.022, north - well.depth / 2], colors.screed);
+  }
+  box(hatch, [curbWidth - 0.13, 0.02, 0.075], [well.center, well.level + 0.032, drainZ], colors.metal, null);
+  for (let slot = 0; slot < 15; slot += 1) {
+    const x = well.center + (slot - 7) * 0.093;
+    box(hatch, [0.039, 0.012, 0.055], [x, well.level + 0.041, drainZ], colors.garageDoor, null);
+  }
+  for (const side of [-1, 1]) {
+    const panel = group(hatch);
+    const panelX = well.center + side * 0.377;
+    const panelWidth = 0.732;
+    const openingAngle = side === 1 ? 0.24 : 0.08;
+    const hingeY = wellRim + 0.073;
+    panel.position.set(panelX, hingeY, hingeZ);
+    panel.rotation.x = openingAngle;
+    box(panel, [panelWidth - 0.077, 0.016, hatchDepth - 0.075], [0, 0.012, -hatchDepth / 2], colors.wellGlass, null);
+    for (const rail of [-1, 1]) {
+      box(panel, [0.033, 0.039, hatchDepth], [rail * (panelWidth / 2 - 0.0165), 0.01, -hatchDepth / 2], colors.metal);
+      box(panel, [panelWidth - 0.066, 0.039, 0.033], [0, 0.01, -hatchDepth / 2 + rail * (hatchDepth / 2 - 0.0165)], colors.metal);
+    }
+    for (const hinge of [-1, 1]) {
+      const position = panelX + hinge * 0.24;
+      rod(hatch, [position - 0.043, hingeY, hingeZ], [position + 0.043, hingeY, hingeZ], 0.024, colors.metal);
+    }
+    const supportX = panelX + side * 0.29;
+    const reach = 0.49;
+    rod(hatch, [supportX, wellRim + 0.022, hingeZ - 0.32],
+      [supportX, hingeY + Math.sin(openingAngle) * reach, hingeZ - Math.cos(openingAngle) * reach], 0.013, colors.metal);
+    box(panel, [0.13, 0.039, 0.026], [0, 0.035, -hatchDepth + 0.048], colors.metal, null);
+    const shine = new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.46, depthWrite: false });
+    line(panel, [[-0.27, 0.023, -0.49], [0.25, 0.023, -0.14]], shine);
+  }
 
   const grade = new T.LineDashedMaterial({ color: asLinear(0x686868), dashSize: 0.19, gapSize: 0.115 });
   line(sectionGrade, [[left, 0.012, site.front + 0.02], [split + 0.03, 0.012, site.front + 0.02],
@@ -245,7 +297,19 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   box(neighbors, [4.1, ceiling, 7.72], [left - 2.13, ceiling / 2, -0.08], neighborPaint, neighborEdge);
   ridge(neighbors, left - 2.13, 4.1, ceiling, 1.23, 3.86, neighborPaint, neighborEdge);
 
-  box(base, [width + wallThickness, slabThickness, depth + wallThickness], [0, mainY - slabThickness / 2, 0], colors.slab, null);
+  const stairOpening = { left: 4.38, right: right - 0.07, north: -0.59, south: 1.65 };
+  const slabWest = left - wallThickness / 2;
+  const slabEast = right + wallThickness / 2;
+  const slabNorth = north - wallThickness / 2;
+  const slabSouth = south + wallThickness / 2;
+  function slabPanel(minX, maxX, minZ, maxZ) {
+    box(base, [maxX - minX, slabThickness, maxZ - minZ],
+      [(minX + maxX) / 2, mainY - slabThickness / 2, (minZ + maxZ) / 2], colors.slab, null);
+  }
+  slabPanel(slabWest, stairOpening.left, slabNorth, slabSouth);
+  slabPanel(stairOpening.right, slabEast, slabNorth, slabSouth);
+  slabPanel(stairOpening.left, stairOpening.right, slabNorth, stairOpening.north);
+  slabPanel(stairOpening.left, stairOpening.right, stairOpening.south, slabSouth);
   box(base, [right - split + wallThickness, 0.16, depth + wallThickness], [(right + split) / 2, basementY - 0.08, 0], colors.foundation, null);
   box(base, [split - left, 0.50, 0.14], [(left + split) / 2, 0.25, north], colors.foundation);
   const crawlFront = box(base, [split - left, 0.50, 0.14], [(left + split) / 2, 0.25, south], colors.foundation);
@@ -363,7 +427,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   for (const side of Object.keys(walls)) buildFacade(side, 1.30);
   const basementRoomLayer = group(rooms);
   const partitions = group(rooms);
-  const partition = (layer, start, end, floor, height, paint = colors.wall) => {
+  const partition = (layer, start, end, floor, height, paint = colors.interior) => {
     const length = Math.hypot(end[0] - start[0], end[1] - start[1]);
     const piece = box(layer, [length, height, 0.09], [(start[0] + end[0]) / 2, floor + height / 2, (start[1] + end[1]) / 2], paint);
     piece.rotation.y = -Math.atan2(end[1] - start[1], end[0] - start[0]);
@@ -372,17 +436,55 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const groundPartitions = [
     [[split, north], [split, south]], [[0.7, north], [0.7, -0.16]], [[3.46, north], [3.46, -0.16]],
     [[split, -0.16], [4.35, -0.16]], [[4.35, -0.65], [right, -0.65]],
-    [[4.35, -0.65], [4.35, 1.66]], [[0.40, -0.16], [0.40, 1.66]], [[-0.23, 1.66], [right, 1.66]],
+    [[4.35, -0.65], [4.35, 1.66]], [[0.40, -0.16], [0.40, 1.66]], [[-0.23, 1.66], [5.20, 1.66]], [[6.0, 1.66], [right, 1.66]],
     [[-0.23, 1.66], [-0.23, 2.65]], [[-0.23, 2.65], [1.40, 2.65]],
     [[1.40, 1.66], [1.40, 2.65]], [[2.34, 1.66], [2.34, south]], [[0.40, 2.65], [0.40, south]],
   ];
   groundPartitions.forEach(([start, end]) => partition(partitions, start, end, mainY, 1.34));
   partition(basementRoomLayer, [2.42, north], [2.42, 1.21], basementY, 1.22, colors.foundation);
   partition(basementRoomLayer, [2.42, -0.62], [right, -0.62], basementY, 1.22, colors.foundation);
-  partition(basementRoomLayer, [split, 1.21], [right, 1.21], basementY, 1.22, colors.foundation);
-  for (let step = 0; step < 7; step += 1) {
-    box(rooms, [0.78, 0.12, 0.24], [5.24, mainY - step * 0.16, 1.32 - step * 0.25], colors.slab);
+  partition(basementRoomLayer, [split, 1.21], [4.42, 1.21], basementY, 1.22, colors.foundation);
+  partition(basementRoomLayer, [5.18, 1.21], [right, 1.21], basementY, 1.22, colors.foundation);
+  const staircase = group(rooms);
+  const flights = [
+    { x: 4.81, first: 1, start: 1.57, direction: -1 },
+    { x: 5.65, first: 9, start: 0.23, direction: 1 },
+  ];
+  const treadRun = 0.218;
+  const stairRise = (mainY - basementY) / 15;
+  const riserTop = (index) => basementY + index * stairRise;
+  const stairRail = 0.72;
+  const turnY = riserTop(8);
+  box(staircase, [1.64, 0.14, 0.67], [5.23, turnY - 0.07, -0.218], colors.foundation);
+  box(staircase, [1.64, 0.037, 0.67], [5.23, turnY + 0.010, -0.218], colors.oak);
+  for (const flight of flights) {
+    const position = (step) => flight.start + flight.direction * step * treadRun;
+    for (let step = 0; step < 7; step += 1) {
+      const top = riserTop(flight.first + step);
+      const z = position(step);
+      box(staircase, [0.795, stairRise + 0.12, treadRun], [flight.x, top - (stairRise + 0.12) / 2, z],
+        colors.foundation, null);
+      box(staircase, [0.807, 0.032, treadRun + 0.018], [flight.x, top + 0.008, z], colors.oak);
+    }
+    const inner = flight.x - flight.direction * 0.33;
+    const firstY = riserTop(flight.first);
+    const lastY = riserTop(flight.first + 6);
+    rod(staircase, [inner, firstY + stairRail, position(0)], [inner, lastY + stairRail, position(6)], 0.025, colors.metal);
+    rod(staircase, [inner, firstY - 0.24, position(0)], [inner, lastY - 0.24, position(6)], 0.038, colors.foundation);
+    for (const step of [0, 2, 4, 6]) {
+      const top = riserTop(flight.first + step);
+      rod(staircase, [inner, top, position(step)], [inner, top + stairRail, position(step)], 0.014, colors.metal);
+    }
   }
+  for (const position of [[5.17, 0.08], [5.25, 0.08]]) {
+    rod(staircase, [position[0], turnY, position[1]], [position[0], turnY + stairRail, position[1]], 0.013, colors.metal);
+  }
+  rod(staircase, [5.17, turnY + stairRail, 0.08], [5.25, turnY + stairRail, 0.08], 0.020, colors.metal);
+  for (const z of [-0.48, 0.10, 0.66, 1.20, 1.56]) {
+    rod(staircase, [stairOpening.left + 0.08, mainY, z], [stairOpening.left + 0.08, mainY + 0.70, z], 0.016, colors.metal);
+  }
+  rod(staircase, [stairOpening.left + 0.08, mainY + 0.70, -0.48],
+    [stairOpening.left + 0.08, mainY + 0.70, 1.56], 0.022, colors.metal);
 
   const roofAttic = group(roof);
   box(roofAttic, [width, 0.12, depth], [0, ceiling - 0.06, 0], colors.slab);
@@ -455,11 +557,15 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   insulationBox("basement", [3.56, 1.10, 0.10], [4.34, basementY + 0.56, -0.70], "z", 0.40);
   insulationBox("stairs", [0.10, 1.18, 2.31], [4.27, mainY + 0.60, 0.51], "x", 0.04);
   insulationBox("stairs", [1.66, 1.18, 0.10], [5.26, mainY + 0.60, -0.74], "z", 0.04);
-  insulationBox("stairs", [1.66, 1.18, 0.10], [5.26, mainY + 0.60, 1.76], "z", 0.04);
+  insulationBox("stairs", [0.81, 1.18, 0.10], [4.785, mainY + 0.60, 1.76], "z", 0.04);
+  insulationBox("stairs", [0.15, 1.18, 0.10], [6.075, mainY + 0.60, 1.76], "z", 0.04);
   insulationBox("attic", [width - 0.42, 0.40, 0.82], [0.10, ceiling - 0.18, north + 0.54], "y", 0.2025);
   const floorInsulationY = slabBottom - 0.08;
   insulationBox("floor", [split - left - 0.19, 0.16, depth], [(left + split) / 2 + 0.02, floorInsulationY, 0], "y", 0.375);
-  insulationBox("floor", [right - split - 0.18, 0.16, south + 0.56], [(right + split) / 2, floorInsulationY, (south - 0.56) / 2], "y", 0.375);
+  insulationBox("floor", [stairOpening.left - split - 0.09, 0.16, south + 0.56],
+    [(stairOpening.left + split) / 2, floorInsulationY, (south - 0.56) / 2], "y", 0.375);
+  insulationBox("floor", [right - stairOpening.left - 0.09, 0.16, south - stairOpening.south],
+    [(right + stairOpening.left) / 2, floorInsulationY, (south + stairOpening.south) / 2], "y", 0.375);
   insulationBox("floor", [2.35 - split, 0.16, 3.46], [(2.35 + split) / 2, floorInsulationY, -2.38], "y", 0.375);
 
   const panelAngle = Math.PI * 18 / 180;
@@ -567,25 +673,53 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const highlightOpening = box(daylight, [1.80, 2.15, 0.02], [-4.25, mainY + 1.075, south + 0.095],
     new T.MeshBasicMaterial({ color: 0xe5b051, transparent: true, opacity: 0.28, depthWrite: false }), null);
 
+  const dimensionZ = south + 0.36;
+  const windowCenter = -4.25;
+  const priorMeasure = new T.LineDashedMaterial({ color: asLinear(0x72583e), dashSize: 0.061, gapSize: 0.041 });
+  const newMeasure = new T.LineBasicMaterial({ color: asLinear(0x75471e) });
+  const extensionMaterial = new T.LineBasicMaterial({ color: asLinear(0x926837), transparent: true, opacity: 0.72 });
+  const oldDimensionY = mainY + 0.23;
+  const newDimensionY = mainY + 2.25;
+  const measures = group(daylight);
+  line(measures, [[windowCenter - 0.65, oldDimensionY, dimensionZ], [windowCenter + 0.65, oldDimensionY, dimensionZ]],
+    priorMeasure).computeLineDistances();
+  for (const sign of [-1, 1]) {
+    const positionX = windowCenter + 0.65 * sign;
+    line(measures, [[positionX, oldDimensionY - 0.10, dimensionZ], [positionX, oldDimensionY + 0.10, dimensionZ]], extensionMaterial);
+    line(measures, [[positionX, oldDimensionY + 0.1, dimensionZ - 0.13],
+      [positionX, mainY + 2.12, dimensionZ - 0.13]], priorMeasure).computeLineDistances();
+  }
+  const currentMeasure = group(measures);
+  currentMeasure.position.x = windowCenter;
+  line(currentMeasure, [[-0.90, newDimensionY, dimensionZ], [0.90, newDimensionY, dimensionZ]], newMeasure);
+  for (const sign of [-1, 1]) {
+    const positionX = 0.90 * sign;
+    line(currentMeasure, [[positionX, newDimensionY - 0.10, dimensionZ],
+      [positionX, newDimensionY + 0.10, dimensionZ]], newMeasure);
+    line(currentMeasure, [[positionX, newDimensionY + 0.03, dimensionZ - 0.13],
+      [positionX, mainY + 0.13, dimensionZ - 0.13]], extensionMaterial);
+  }
   markers.push(
-    { label: "Garage ramp", coords: [0.37, -0.85, north - 3.17], site: true },
-    { label: "Leisure-room window well", coords: [well.center, 0.86, north - well.depth], site: true },
+    { label: "V3 · 1.80 m", coords: [windowCenter, newDimensionY, dimensionZ], dimension: "after", offset: -18 },
+    { label: "Before · 1.30 m", coords: [windowCenter, oldDimensionY, dimensionZ], dimension: "before", offset: 19 },
   );
   for (const marker of markers) {
     const tag = document.createElement("span");
     tag.className = "room-label";
     tag.textContent = marker.label;
-    if (marker.site) tag.dataset.level = "site";
+    if (marker.dimension) {
+      tag.dataset.level = "dimension";
+      tag.dataset.size = marker.dimension;
+    }
     else if (marker.lower) tag.dataset.level = "lower";
     labelLayer.append(tag);
     marker.tag = tag;
   }
 
   const presets = {
-    exterior: { view: "exterior", camera: [14, 12, 20], focus: [-1.35, 0.94, -1.02], size: 16.0 },
+    exterior: { view: "exterior", camera: [14, 12, 20], focus: [-1.07, 0.88, -1.62], size: 16.8 },
     cutaway: { view: "cutaway", camera: [15, 11.3, 22], focus: [-1.4, 0.85, -0.13], size: 14.6 },
     thermal: { view: "thermal", camera: [14, 16, 17], focus: [-1.1, 0.55, -0.19], size: 14.6 },
-    north: { view: "north", camera: [-5.5, 15, -24], focus: [0.38, 0.74, -5.2], size: 14.45 },
   };
   let currentVersion = 0;
   let detailKey = null;
@@ -627,7 +761,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
 
   function updateVisibility() {
     const cut = activeView === "cutaway" || activeView === "thermal";
-    neighbors.visible = activeView !== "south" && activeView !== "north";
+    neighbors.visible = activeView !== "south";
     partitions.scale.y = activeView === "thermal" ? 0.32 : 1;
     partitions.position.y = mainY * (1 - partitions.scale.y);
     shutters.visible = currentVersion >= 2;
@@ -739,6 +873,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
       sunGlint.opacity = 0.45 * Math.sin(Math.PI * (featureTime - 620) / 1480);
     }
     highlightOpening.scale.x = currentWidth / 1.8;
+    currentMeasure.scale.x = currentWidth / 1.8;
+    measures.visible = stage > 0.64;
     rayMaterial.opacity = 0.26 * stage;
     blades.rotation.z = -Math.min(featureTime, 2000) * 0.008;
     heating.visible = currentVersion >= 5 && (activeView !== "thermal" || cutAmount > 0.65);
@@ -750,18 +886,19 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     const northPoint = vector([0, 0, -2]).project(camera);
     const direction = Math.atan2((northPoint.x - origin.x) * frameWidth, (northPoint.y - origin.y) * frameHeight);
     northArrow.style.transform = `rotate(${direction}rad)`;
-    const rear = activeView === "north" && camera.position.z < north - 1;
-    labelLayer.hidden = !labelsVisible && !rear;
+    const glazed = daylight.visible && measures.visible && camera.position.z > south + 0.45;
+    labelLayer.hidden = !labelsVisible && !glazed;
     if (labelLayer.hidden) return;
     const spots = [];
     const cut = activeView === "cutaway" || activeView === "thermal";
     for (const marker of markers) {
       const point = vector(marker.coords).project(camera);
       const x = (point.x + 1) * frameWidth / 2;
-      const y = (1 - point.y) * frameHeight / 2;
+      const y = (1 - point.y) * frameHeight / 2 + (marker.offset || 0);
       const halfWidth = marker.tag.textContent.length * (document.documentElement.lang === "zh-Hans" ? 5.9 : 3.5) + 10;
       const overlaps = spots.some(([otherX, otherY, otherWidth]) => Math.abs(x - otherX) < halfWidth + otherWidth && Math.abs(y - otherY) < 22);
-      const show = marker.site ? rear : cut && labelsVisible && cutAmount > 0.80;
+      const show = marker.dimension ? glazed && (marker.dimension === "before" || currentWidth >= 1.79)
+        : cut && labelsVisible && cutAmount > 0.80;
       marker.tag.hidden = !show || overlaps || x < halfWidth || x > frameWidth - halfWidth || y < 48 || y > frameHeight - 59;
       if (!marker.tag.hidden) {
         marker.tag.style.left = `${x}px`;

@@ -9,10 +9,8 @@
   const previous = byId("previous");
   const next = byId("next");
   const sectionToggle = byId("section-toggle");
-  const rear = byId("rear-view");
   const resetView = byId("reset-view");
   const labelsToggle = byId("labels-toggle");
-  const play = byId("play");
   const inspector = byId("insulation-inspector");
   const overview = byId("insulation-overview");
   const detailChoices = byId("insulation-choices");
@@ -33,14 +31,11 @@
   }
   const viewNames = {
     exterior: "Exterior", cutaway: "Cutaway", thermal: "Thermal zones",
-    south: "South façade", north: "North façade", roof: "South roof",
+    south: "South façade", roof: "South roof",
   };
   let version = 0;
   let sectionOverride = null;
-  let lookingRear = false;
   let detail = null;
-  let playing = false;
-  let timer;
   let house;
 
   function showWebGLMessage() {
@@ -75,7 +70,7 @@
     button.className = "step-button";
     button.setAttribute("aria-label", `V${index} · ${item.label}`);
     button.innerHTML = `<span class="step-dot"><svg viewBox="0 0 24 24" aria-hidden="true">${stepIcons[index]}</svg></span><span>${item.label}</span>`;
-    button.addEventListener("click", () => moveTo(index));
+    button.addEventListener("click", () => selectVersion(index));
     listItem.append(button);
     steps.append(listItem);
     return button;
@@ -127,9 +122,7 @@
   }
 
   function selectDetail(item) {
-    if (playing) setPlaying(false);
     detail = item;
-    lookingRear = false;
     sectionOverride = item ? true : null;
     showInsulation();
     showView(true);
@@ -137,12 +130,11 @@
 
   function showView(animate) {
     const item = versions[version];
-    const preset = lookingRear ? "north" : sectionOverride === null ? "guided" : sectionOverride
+    const preset = sectionOverride === null ? "guided" : sectionOverride
       ? (version === 5 ? "thermal" : "cutaway") : "exterior";
     const active = house?.setView(item, version, preset, animate, detail) || item.view;
     const section = active === "cutaway" || active === "thermal";
     viewport.dataset.view = active;
-    rear.setAttribute("aria-pressed", String(lookingRear));
     sectionToggle.setAttribute("aria-pressed", String(section));
     labelsToggle.disabled = !section;
     house?.showLabels(section && labelsToggle.getAttribute("aria-pressed") === "true");
@@ -228,14 +220,12 @@
     if (index < 0 || index >= versions.length || (index === version && !initial)) return;
     version = index;
     sectionOverride = null;
-    lookingRear = false;
     detail = null;
     renderVersion(!initial);
     showView(!initial);
   }
 
-  function labelPlayback() {
-    play.querySelector("span").textContent = translate(playing ? "Pause sequence" : "Play sequence");
+  function labelFullscreen() {
     fullscreen.textContent = translate(document.fullscreenElement ? "Exit fullscreen" : "Fullscreen");
   }
 
@@ -252,39 +242,11 @@
     house?.localize(translate);
     renderVersion(false);
     labelView();
-    labelPlayback();
+    labelFullscreen();
   }
 
-  function setPlaying(enabled) {
-    clearTimeout(timer);
-    playing = enabled;
-    play.setAttribute("aria-pressed", String(playing));
-    labelPlayback();
-    play.querySelector("path").setAttribute("d", playing ? "M9 5v14m6-14v14" : "m9 5 10 7-10 7z");
-    if (playing) {
-      if (version === versions.length - 1) selectVersion(0);
-      advancePlayback();
-    }
-  }
-
-  function advancePlayback() {
-    timer = setTimeout(() => {
-      selectVersion(version + 1);
-      if (version === versions.length - 1) setPlaying(false);
-      else advancePlayback();
-    }, 8500);
-  }
-
-  function moveTo(index) {
-    if (playing) setPlaying(false);
-    selectVersion(index);
-  }
-
-  previous.addEventListener("click", () => moveTo(version - 1));
-  next.addEventListener("click", () => moveTo(version + 1));
-  play.addEventListener("click", () => setPlaying(!playing));
-  viewport.addEventListener("pointerdown", () => { if (playing) setPlaying(false); });
-  viewport.addEventListener("wheel", () => { if (playing) setPlaying(false); }, { passive: true });
+  previous.addEventListener("click", () => selectVersion(version - 1));
+  next.addEventListener("click", () => selectVersion(version + 1));
 
   document.addEventListener("keydown", (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
@@ -293,17 +255,12 @@
       event.preventDefault();
       const nextIndex = version + (event.key === "ArrowRight" ? 1 : -1);
       const focusSteps = steps.contains(document.activeElement);
-      moveTo(nextIndex);
+      selectVersion(nextIndex);
       if (focusSteps) stepButtons[version].focus({ preventScroll: true });
-    }
-    if (event.code === "Space" && !event.target.closest?.("button, a")) {
-      event.preventDefault();
-      if (!event.repeat) setPlaying(!playing);
     }
   });
 
   sectionToggle.addEventListener("click", () => {
-    lookingRear = false;
     if (detail) {
       detail = null;
       showInsulation();
@@ -313,15 +270,6 @@
   });
   resetView.addEventListener("click", () => selectDetail(null));
   overview.addEventListener("click", () => selectDetail(null));
-  rear.addEventListener("click", () => {
-    lookingRear = !lookingRear;
-    if (lookingRear) {
-      detail = null;
-      sectionOverride = null;
-      showInsulation();
-    }
-    showView(true);
-  });
   labelsToggle.addEventListener("click", () => {
     const enabled = labelsToggle.getAttribute("aria-pressed") === "false";
     labelsToggle.setAttribute("aria-pressed", String(enabled));
@@ -337,7 +285,7 @@
       byId("announcement").textContent = translate("This browser did not enter fullscreen.");
     }
   });
-  document.addEventListener("fullscreenchange", labelPlayback);
+  document.addEventListener("fullscreenchange", labelFullscreen);
   languageSelect.addEventListener("change", () => setLanguage(languageSelect.value));
   languageSelect.value = "en";
   setLanguage("en");
