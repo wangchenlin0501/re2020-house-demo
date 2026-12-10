@@ -9,6 +9,7 @@
   const previous = byId("previous");
   const next = byId("next");
   const sectionToggle = byId("section-toggle");
+  const rear = byId("rear-view");
   const resetView = byId("reset-view");
   const labelsToggle = byId("labels-toggle");
   const play = byId("play");
@@ -17,15 +18,26 @@
   const detailChoices = byId("insulation-choices");
   const readout = byId("insulation-readout");
   const fullscreen = byId("fullscreen");
+  const languageSelect = byId("language");
+  const dictionary = window.re2020Dictionary;
+  const staticCopy = [...document.querySelectorAll("[data-copy]")].map((node) => [node, node.textContent]);
+  const staticLabels = [...document.querySelectorAll("[data-local-label]")].map((node) => [node, node.getAttribute("aria-label")]);
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const format = new Intl.NumberFormat("en", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const area = new Intl.NumberFormat("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  let language = "en";
+  let format;
+  let area;
+  function translate(text, values) {
+    const column = language === "fr" ? 0 : language === "zh" ? 1 : -1;
+    const localized = dictionary[text]?.[column] || text;
+    return values ? localized.replace(/\{(\w+)\}/g, (_, key) => values[key]) : localized;
+  }
   const viewNames = {
     exterior: "Exterior", cutaway: "Cutaway", thermal: "Thermal zones",
     south: "South façade", north: "North façade", roof: "South roof",
   };
   let version = 0;
   let sectionOverride = null;
+  let lookingRear = false;
   let detail = null;
   let playing = false;
   let timer;
@@ -79,7 +91,7 @@
     byId("metrics").append(row);
     return {
       row, delta: row.querySelector(".delta"), value: row.querySelector(".display-value"),
-      limit: row.querySelector(".limit"), state: row.querySelector(".state"),
+      limit: row.querySelector(".limit"), state: row.querySelector(".state"), unitNode: row.querySelector("dt small"),
     };
   });
 
@@ -102,20 +114,22 @@
     viewport.dataset.insulation = detail?.key || "";
     overview.setAttribute("aria-pressed", String(!detail));
     detailButtons.forEach((button, index) => {
+      button.textContent = translate(insulation[index].label);
       button.setAttribute("aria-pressed", String(insulation[index] === detail));
     });
     if (detail) {
       const change = document.createElement("strong");
-      change.textContent = detail.change;
-      readout.replaceChildren(change, document.createTextNode(` · ${detail.description}`));
+      change.textContent = translate(detail.change);
+      readout.replaceChildren(change, document.createTextNode(` · ${translate(detail.description)}`));
     } else {
-      readout.textContent = "Select a construction to highlight it. The indicators show the complete V1 package.";
+      readout.textContent = translate("Select a construction to highlight it. The indicators show the complete V1 package.");
     }
   }
 
   function selectDetail(item) {
     if (playing) setPlaying(false);
     detail = item;
+    lookingRear = false;
     sectionOverride = item ? true : null;
     showInsulation();
     showView(true);
@@ -123,38 +137,45 @@
 
   function showView(animate) {
     const item = versions[version];
-    const preset = sectionOverride === null ? "guided" : sectionOverride
+    const preset = lookingRear ? "north" : sectionOverride === null ? "guided" : sectionOverride
       ? (version === 5 ? "thermal" : "cutaway") : "exterior";
     const active = house?.setView(item, version, preset, animate, detail) || item.view;
     const section = active === "cutaway" || active === "thermal";
     viewport.dataset.view = active;
+    rear.setAttribute("aria-pressed", String(lookingRear));
     sectionToggle.setAttribute("aria-pressed", String(section));
     labelsToggle.disabled = !section;
     house?.showLabels(section && labelsToggle.getAttribute("aria-pressed") === "true");
     byId("grade-key").hidden = !section || !house;
-    byId("view-name").textContent = viewNames[active];
-    const feature = detail ? `${detail.label}. ${detail.change}` : `${item.feature}. ${item.detail}`;
-    byId("scene").setAttribute("aria-label", `${viewNames[active]} schematic of V${version}. ${feature}.`);
+    labelView();
   }
 
-  function selectVersion(index, initial = false) {
-    if (index < 0 || index >= versions.length || (index === version && !initial)) return;
-    version = index;
-    sectionOverride = null;
-    detail = null;
+  function labelView() {
+    const view = translate(viewNames[viewport.dataset.view]);
+    const item = versions[version];
+    byId("view-name").textContent = view;
+    const feature = detail
+      ? `${translate(detail.label)}. ${translate(detail.change)}`
+      : `${translate(item.feature)}. ${translate(item.detail)}`;
+    byId("scene").setAttribute("aria-label", translate("{view} schematic of {version}. {feature}.",
+      { view, version: `V${version}`, feature }));
+  }
+
+  function renderVersion(announce) {
     const item = versions[version];
     const versionLabel = `V${version}`;
     sheet.dataset.version = versionLabel;
     byId("step-version").textContent = versionLabel;
-    byId("step-title").textContent = item.title;
-    byId("step-description").textContent = item.description;
-    byId("step-tradeoff").textContent = item.tradeoff || "";
+    byId("step-title").textContent = translate(item.title);
+    byId("step-description").textContent = translate(item.description);
+    byId("step-tradeoff").textContent = item.tradeoff ? translate(item.tradeoff) : "";
     byId("step-tradeoff").hidden = !item.tradeoff || version === 1;
-    byId("feature-detail").textContent = item.detail;
+    byId("feature-detail").textContent = translate(item.detail);
 
     let passCount = 0;
     item.results.forEach(([result, limit], metricIndex) => {
-      const { row, value, limit: limitNode, state, delta } = metricRows[metricIndex];
+      const { row, value, limit: limitNode, state, delta, unitNode } = metricRows[metricIndex];
+      const unit = translate(metrics[metricIndex].unit);
       const over = result > limit;
       const focused = item.highlight?.includes(metrics[metricIndex].series) || false;
       if (!over) passCount += 1;
@@ -162,27 +183,34 @@
       row.classList.toggle("is-key", focused);
       value.textContent = format.format(result);
       limitNode.textContent = format.format(limit);
-      state.textContent = over ? "Over" : "Pass";
+      unitNode.textContent = unit;
+      state.textContent = translate(over ? "Over" : "Pass");
       row.style.setProperty("--fill", String(result / ranges[metricIndex]));
       row.style.setProperty("--limit", `${limit / ranges[metricIndex] * 100}%`);
       delta.hidden = !focused;
       if (focused && version > 0) {
         const change = (displayedTenths(result) - displayedTenths(versions[version - 1].results[metricIndex][0])) / 10;
         delta.textContent = displayDelta(change);
-        delta.setAttribute("aria-label", `Change from V${version - 1}: ${displayDelta(change)} ${metrics[metricIndex].unit}`);
+        delta.setAttribute("aria-label", translate("Change from {version}: {delta} {unit}",
+          { version: `V${version - 1}`, delta: displayDelta(change), unit }));
       }
     });
 
     const [glazed, glazedMinimum] = item.glazing;
     const short = glazed < glazedMinimum;
     byId("article-value").textContent = `${area.format(glazed)} / ${area.format(glazedMinimum)} m²`;
-    byId("article-status").textContent = short ? "Below minimum" : "Meets minimum";
+    const articleStatus = translate(short ? "Below minimum" : "Meets minimum");
+    byId("article-status").textContent = articleStatus;
     byId("article").classList.toggle("over", short);
     byId("article").classList.toggle("is-key", Boolean(item.highlightArticle));
-    byId("pass-count").textContent = `${passCount} of 6 within limits`;
+    const countLabel = translate("{count} of 6 within limits", { count: passCount });
+    byId("pass-count").textContent = countLabel;
     byId("pass-count").classList.toggle("complete", passCount === metrics.length);
 
     stepButtons.forEach((button, step) => {
+      const label = translate(versions[step].label);
+      button.lastElementChild.textContent = label;
+      button.setAttribute("aria-label", `V${step} · ${label}`);
       if (step === version) button.setAttribute("aria-current", "step");
       else button.removeAttribute("aria-current");
       button.classList.toggle("is-past", step < version);
@@ -190,18 +218,48 @@
     steps.parentElement.style.setProperty("--progress", String(version / (versions.length - 1)));
     previous.disabled = version === 0;
     next.disabled = version === versions.length - 1;
-    if (!initial) {
-      byId("announcement").textContent = `${versionLabel}, ${item.title}. ${passCount} of six indicators within limits. Glazed bay area ${short ? "is below" : "meets"} the minimum.`;
+    if (announce) {
+      byId("announcement").textContent = `${versionLabel} · ${translate(item.title)}. ${countLabel}. ${translate("Glazed bay area")}: ${articleStatus}.`;
     }
     showInsulation();
+  }
+
+  function selectVersion(index, initial = false) {
+    if (index < 0 || index >= versions.length || (index === version && !initial)) return;
+    version = index;
+    sectionOverride = null;
+    lookingRear = false;
+    detail = null;
+    renderVersion(!initial);
     showView(!initial);
+  }
+
+  function labelPlayback() {
+    play.querySelector("span").textContent = translate(playing ? "Pause sequence" : "Play sequence");
+    fullscreen.textContent = translate(document.fullscreenElement ? "Exit fullscreen" : "Fullscreen");
+  }
+
+  function setLanguage(nextLanguage) {
+    language = nextLanguage;
+    const locale = language === "zh" ? "zh-Hans" : language;
+    document.documentElement.lang = locale;
+    document.title = `${translate("RE2020 house")} · V0–V5`;
+    format = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    area = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    byId("model-dimensions").textContent = `${area.format(12.30)} m × ${area.format(8.20)} m`;
+    staticCopy.forEach(([node, text]) => { node.textContent = translate(text); });
+    staticLabels.forEach(([node, text]) => node.setAttribute("aria-label", translate(text)));
+    house?.localize(translate);
+    renderVersion(false);
+    labelView();
+    labelPlayback();
   }
 
   function setPlaying(enabled) {
     clearTimeout(timer);
     playing = enabled;
     play.setAttribute("aria-pressed", String(playing));
-    play.querySelector("span").textContent = playing ? "Pause sequence" : "Play sequence";
+    labelPlayback();
     play.querySelector("path").setAttribute("d", playing ? "M9 5v14m6-14v14" : "m9 5 10 7-10 7z");
     if (playing) {
       if (version === versions.length - 1) selectVersion(0);
@@ -245,6 +303,7 @@
   });
 
   sectionToggle.addEventListener("click", () => {
+    lookingRear = false;
     if (detail) {
       detail = null;
       showInsulation();
@@ -254,6 +313,15 @@
   });
   resetView.addEventListener("click", () => selectDetail(null));
   overview.addEventListener("click", () => selectDetail(null));
+  rear.addEventListener("click", () => {
+    lookingRear = !lookingRear;
+    if (lookingRear) {
+      detail = null;
+      sectionOverride = null;
+      showInsulation();
+    }
+    showView(true);
+  });
   labelsToggle.addEventListener("click", () => {
     const enabled = labelsToggle.getAttribute("aria-pressed") === "false";
     labelsToggle.setAttribute("aria-pressed", String(enabled));
@@ -266,12 +334,12 @@
       if (document.fullscreenElement) await document.exitFullscreen();
       else await sheet.requestFullscreen();
     } catch {
-      byId("announcement").textContent = "This browser did not enter fullscreen.";
+      byId("announcement").textContent = translate("This browser did not enter fullscreen.");
     }
   });
-  document.addEventListener("fullscreenchange", () => {
-    fullscreen.textContent = document.fullscreenElement ? "Exit fullscreen" : "Fullscreen";
-  });
-
+  document.addEventListener("fullscreenchange", labelPlayback);
+  languageSelect.addEventListener("change", () => setLanguage(languageSelect.value));
+  languageSelect.value = "en";
+  setLanguage("en");
   selectVersion(0, true);
 })();
