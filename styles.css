@@ -153,11 +153,11 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   .insulation-choices, .insulation-heading .overview { display: none; }
   .insulation-select { display: block; min-height: 36px; }
 }
-@media (min-width: 921px) and (max-height: 780px) {
+@media (min-width: 921px) and (max-height: 840px), (min-width: 921px) and (max-width: 1110px) {
   :root { --story-info-height: 137px; }
   .sheet { padding-block: 10px 10px; }
   .masthead { padding-bottom: 10px; }
-  .viewport { height: 423px; }
+  .viewport { height: clamp(423px, calc(100svh - 302px), 540px); }
   .chapter { padding-block: 7px; }
   .results { padding: 9px 10px; }
   .results-title { padding-bottom: 5px; }
@@ -169,8 +169,8 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   .insulation-inspector { padding-block: 5px; }
   .overview, .insulation-choices button { min-height: 26px; }
 }
-@media (min-width: 921px) and (max-width: 1110px) and (max-height: 780px) {
-  .viewport { height: 430px; }
+@media (min-width: 921px) and (max-width: 1110px) {
+  .viewport { height: clamp(430px, calc(100svh - 302px), 620px); }
 }
 @media (max-width: 920px) {
   .sheet { width: calc(100% - 24px); padding-top: 15px; }
