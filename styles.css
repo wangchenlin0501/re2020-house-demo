@@ -11,8 +11,7 @@
   --pass-tint: #e8f4ec;
   --fail-tint: #fbedec;
   --card-radius: 22px;
-  --chapter-height: 93px;
-  --details-height: 73px;
+  --story-info-height: 166px;
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
   font: 16px/1.4 "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
@@ -111,7 +110,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .construction-impact span { font-variant-numeric: tabular-nums; font-family: var(--mono); }
 .construction-impact small { grid-column: 1 / -1; color: #594f43; font-size: 10px; }
 .step-tradeoff { margin-top: 8px; padding-top: 8px; border-top: 1px solid #e5e5e9; color: var(--ink); font-size: 12px; line-height: 1.35; font-weight: 600; }
-.insulation-inspector { grid-area: details; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "title readout overview" "choices choices choices"; align-content: start; align-items: center; gap: 4px 12px; padding-block: 3px; }
+.insulation-inspector { grid-area: details; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title overview" "choices choices" "readout readout"; align-content: start; align-items: center; gap: 5px 12px; padding-block: 8px; }
 .insulation-inspector h3 { grid-area: title; font-size: 14px; font-weight: 650; }
 .overview, .insulation-choices button { min-height: 31px; border: 1px solid #dedede; border-radius: 10px; background: #fff; font-size: 11px; font-weight: 650; padding: 4px 7px; }
 .overview { grid-area: overview; min-height: 28px; }
@@ -121,8 +120,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .insulation-readout { grid-area: readout; font-size: 12px; line-height: 1.35; color: var(--quiet); }
 .insulation-readout strong { color: var(--ink); }
 
-.story { grid-area: story; min-width: 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "chapter" "details" "steps"; grid-template-rows: minmax(var(--chapter-height), auto) minmax(var(--details-height), auto) auto; }
+.story { grid-area: story; min-width: 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); grid-template-areas: "chapter details" "steps steps"; grid-template-rows: minmax(var(--story-info-height), auto) auto; column-gap: 22px; }
 .chapter { grid-area: chapter; padding: 9px 0 10px; }
+.sheet:not([data-version="V1"]) .chapter { grid-column: 1 / -1; }
 .chapter-heading { display: flex; align-items: baseline; gap: 9px; }
 #step-version { font-size: 12px; font-weight: 700; color: var(--quiet); }
 .step-copy h2 { font-size: clamp(1.25rem, 2.13vw, 1.85rem); font-weight: 650; letter-spacing: -.034em; line-height: 1.1; }
@@ -156,7 +156,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   .workbench { column-gap: 16px; grid-template-columns: minmax(0, 1.54fr) minmax(300px, 1fr); }
 }
 @media (min-width: 921px) and (max-height: 840px), (min-width: 921px) and (max-width: 1110px) {
-  :root { --chapter-height: 83px; --details-height: 60px; }
+  :root { --story-info-height: 137px; }
   .sheet { padding-block: 10px 10px; }
   .masthead { padding-bottom: 10px; }
   .viewport { height: clamp(419px, calc(100svh - 309px), 540px); }
@@ -168,7 +168,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   .construction-impact { margin-bottom: 4px; padding-block: 5px; }
   .delta-caption { margin-top: 3px; }
   .article { margin-top: 5px; padding-block: clamp(6px, calc(5svh - 30px), 11px); }
-  .insulation-inspector { padding-block: 2px; }
+  .insulation-inspector { padding-block: 5px; }
   .overview, .insulation-choices button { min-height: 26px; }
 }
 @media (min-width: 921px) and (max-width: 1110px) {
@@ -181,7 +181,8 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   .masthead h1 { font-size: clamp(1.75rem, 6vw, 2.5rem); }
   .workbench { grid-template-columns: minmax(0, 1fr); grid-template-areas: "model" "story" "results"; row-gap: 9px; }
   .viewport { height: clamp(316px, 76vw, 420px); }
-  .insulation-inspector { grid-template-areas: "title . overview" "choices choices choices" "readout readout readout"; padding-block: 1px 5px; }
+  .story { grid-template-columns: minmax(0, 1fr); grid-template-areas: "chapter" "details" "steps"; grid-template-rows: minmax(var(--chapter-height), auto) minmax(var(--details-height), auto) auto; }
+  .insulation-inspector { gap: 4px 12px; padding-block: 1px 5px; }
   .insulation-choices { display: flex; overflow-x: auto; padding: 4px; margin-inline: -4px; scrollbar-width: thin; }
   .insulation-choices button { flex: 1 0 auto; min-height: 37px; }
   .insulation-choices button:focus-visible { outline-offset: 1px; }
