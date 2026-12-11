@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light">
   <meta name="description" content="An interactive V0 to V5 walkthrough of a house designed to meet RE2020.">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=mobile-timeline">
   <title>RE2020 House · Design evolution</title>
   <script defer src="libs/three.min.js"></script>
   <script defer src="libs/OrbitControls.js"></script>
@@ -80,12 +80,6 @@
             <p id="feature-detail" class="feature-detail">8 cm wall insulation · 50/40 °C radiators</p>
           </div>
         </div>
-        <section class="insulation-inspector" id="insulation-inspector" aria-labelledby="insulation-title" hidden>
-          <h3 id="insulation-title" data-copy>Insulation details</h3>
-          <button type="button" class="overview" id="insulation-overview" aria-pressed="true" data-copy>Overview</button>
-          <div class="insulation-choices" id="insulation-choices" role="group" aria-labelledby="insulation-title"></div>
-          <p class="insulation-readout" id="insulation-readout" aria-live="polite"></p>
-        </section>
         <nav class="stepper" aria-label="Design versions" data-local-label>
           <button type="button" class="step-arrow" id="previous" aria-label="Previous version" data-local-label>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
@@ -95,6 +89,12 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
           </button>
         </nav>
+        <section class="insulation-inspector" id="insulation-inspector" aria-labelledby="insulation-title" hidden>
+          <h3 id="insulation-title" data-copy>Insulation details</h3>
+          <button type="button" class="overview" id="insulation-overview" aria-pressed="true" data-copy>Overview</button>
+          <div class="insulation-choices" id="insulation-choices" role="group" aria-labelledby="insulation-title"></div>
+          <p class="insulation-readout" id="insulation-readout" aria-live="polite"></p>
+        </section>
       </section>
     </div>
     <p class="sr-only" id="announcement" role="status" aria-atomic="true"></p>
