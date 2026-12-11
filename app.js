@@ -129,12 +129,11 @@
       if (item === detail) button.setAttribute("aria-current", "true");
       else button.removeAttribute("aria-current");
     });
+    readout.hidden = !detail;
     if (detail) {
       const change = document.createElement("strong");
       change.textContent = translate(detail.change);
       readout.replaceChildren(change, document.createTextNode(` · ${translate(detail.description)}`));
-    } else {
-      readout.textContent = translate("Select one or more details to compare their combined effect.");
     }
   }
 
@@ -265,11 +264,6 @@
     }
     showInsulation();
     showConstructionImpact(saving);
-    const deltaCaption = byId("delta-caption");
-    deltaCaption.hidden = version === 0;
-    deltaCaption.textContent = detail
-      ? translate("Deltas show the selected combination’s change from V0.")
-      : translate("Δ vs {version}", { version: `V${version - 1}` });
   }
 
   function selectVersion(index, initial = false) {

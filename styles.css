@@ -104,7 +104,6 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .article-value { text-align: right; color: var(--pass); white-space: nowrap; }
 .article-value strong { font: 700 13px var(--mono); }
 .article-value small { color: inherit; }
-.delta-caption { margin: 7px 0 0; color: var(--quiet); font-size: 11px; }
 .construction-impact { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 6px; border-radius: 10px; padding: 6px 8px; margin-bottom: 7px; background: #f4ede2; color: #513c23; font-size: 11px; }
 .construction-impact span { font-variant-numeric: tabular-nums; font-family: var(--mono); }
 .construction-impact small { grid-column: 1 / -1; color: #594f43; font-size: 10px; }
@@ -165,7 +164,6 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   .metric { min-height: 33px; gap: 2px 7px; padding-block: 3px; }
   .metric-track { height: 3px; }
   .construction-impact { margin-bottom: 4px; padding-block: 5px; }
-  .delta-caption { margin-top: 3px; }
   .article { margin-top: 5px; padding-block: clamp(6px, calc(5svh - 30px), 11px); }
   .insulation-inspector { padding-block: 5px; }
   .overview, .insulation-choices button { min-height: 26px; }

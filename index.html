@@ -6,14 +6,14 @@
   <meta name="color-scheme" content="light">
   <meta name="description" content="An interactive V0 to V5 walkthrough of a house designed to meet RE2020.">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="styles.css?v=indicator-tiles">
+  <link rel="stylesheet" href="styles.css?v=compact-copy">
   <title>RE2020 House · Design evolution</title>
   <script defer src="libs/three.min.js"></script>
   <script defer src="libs/OrbitControls.js"></script>
   <script defer src="results.js?v=presentation"></script>
-  <script defer src="locale.js?v=v1-combinations"></script>
+  <script defer src="locale.js?v=compact-copy"></script>
   <script defer src="house.js?v=v1-combinations"></script>
-  <script defer src="app.js?v=indicator-tiles"></script>
+  <script defer src="app.js?v=compact-copy"></script>
 </head>
 <body>
   <main class="sheet">
@@ -64,7 +64,6 @@
         <p id="construction-impact" class="construction-impact" hidden aria-live="polite"></p>
         <div class="results-header"><span data-copy>Indicator</span><span id="result-header">Result / limit</span></div>
         <dl class="metrics" id="metrics"></dl>
-        <p id="delta-caption" class="delta-caption" hidden></p>
         <div class="article" id="article">
           <div><h3 data-copy>Glazed bay area</h3><small id="article-reference" data-copy>Art. 23.2 · minimum area</small></div>
           <div class="article-value"><strong id="article-value"></strong><small id="article-status"></small></div>
@@ -92,7 +91,7 @@
           <h3 id="insulation-title" data-copy>Insulation details</h3>
           <button type="button" class="overview" id="insulation-overview" aria-pressed="true" data-copy>Overview</button>
           <div class="insulation-choices" id="insulation-choices" role="group" aria-labelledby="insulation-title"></div>
-          <p class="insulation-readout" id="insulation-readout" aria-live="polite"></p>
+          <p class="insulation-readout" id="insulation-readout" aria-live="polite" hidden></p>
         </section>
       </section>
     </div>
