@@ -15,7 +15,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   controls.enablePan = true;
   controls.screenSpacePanning = true;
   controls.minPolarAngle = 0.1;
-  controls.maxPolarAngle = Math.PI * 0.49;
+  controls.maxPolarAngle = Math.PI * 0.60;
   controls.minZoom = 0.45;
   controls.maxZoom = 3;
   scene.add(new T.HemisphereLight(0xffffff, 0xbcada1, 0.96));
@@ -811,6 +811,18 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const easeInOut = (value) => value * value * (3 - 2 * value);
   const retractFace = (cut) => easeInOut(clamp((cut - 0.16) / 0.70));
 
+  function settleControls() {
+    const position = camera.position.clone();
+    const target = controls.target.clone();
+    const damping = controls.enableDamping;
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = damping;
+    camera.position.copy(position);
+    controls.target.copy(target);
+    camera.lookAt(target);
+  }
+
   function setView(presentation, version, preset, animate, detail, selectedKeys) {
     const nextDetailKey = detail?.key || null;
     growAllInsulation = version === 1 && currentVersion !== 1;
@@ -831,10 +843,10 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     featureDelay = moving ? (structureMoves ? 670 : 300) : 0;
     openingMove = { from: cutAmount, to: cutTarget, faceFrom: { ...faceCut }, faceTo: faceTargets,
       duration: moving && structureMoves ? 710 : 0 };
-    controls.maxPolarAngle = activeView === "floor-cut" ? Math.PI * 0.60 : Math.PI * 0.49;
     anchor = currentWidth;
     initialDrop = shutterDrop;
     updateVisibility();
+    settleControls();
     const destinationFocus = vector(destination.focus);
     const from = new T.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
     const to = new T.Spherical().setFromVector3(vector(destination.camera).sub(destinationFocus));

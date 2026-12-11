@@ -46,6 +46,19 @@
     "south-cut": "South section", "east-cut": "East section", "plan-cut": "Section from above", "floor-cut": "Floor layers",
   };
   const sections = new Set(["cutaway", "thermal", "south-cut", "east-cut", "plan-cut", "floor-cut"]);
+  const fittedSelects = [sectionSelect, languageSelect];
+  const textRuler = document.createElement("canvas").getContext("2d");
+  function fitSelects() {
+    for (const select of fittedSelects) {
+      const style = getComputedStyle(select);
+      const label = select.selectedOptions[0]?.textContent ?? "";
+      textRuler.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const text = textRuler.measureText(label).width + (parseFloat(style.letterSpacing) || 0) * label.length;
+      const edges = ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"]
+        .reduce((total, key) => total + parseFloat(style[key]), 0);
+      select.style.setProperty("--fit-width", `${Math.ceil(text + edges) + 2}px`);
+    }
+  }
   let version = 0;
   let sectionOverride = null;
   let detail = null;
@@ -180,6 +193,7 @@
   }
 
   function showView(animate) {
+    fitSelects();
     const item = versions[version];
     const preset = sectionOverride || "guided";
     const selectedKeys = [...selectedInsulation].map(({ key }) => key);
@@ -325,6 +339,7 @@
     byId("model-dimensions").textContent = `${area.format(12.30)} m × ${area.format(8.20)} m`;
     staticCopy.forEach(([node, text]) => { node.textContent = translate(text); });
     staticLabels.forEach(([node, text]) => node.setAttribute("aria-label", translate(text)));
+    fitSelects();
     house?.localize(translate);
     renderVersion(false);
     labelView();
@@ -371,7 +386,10 @@
     }
   });
   document.addEventListener("fullscreenchange", labelFullscreen);
-  compactLayout.addEventListener("change", renderChapter);
+  compactLayout.addEventListener("change", () => {
+    renderChapter();
+    fitSelects();
+  });
   languageSelect.addEventListener("change", () => setLanguage(languageSelect.value));
   languageSelect.value = "en";
   setLanguage("en");
