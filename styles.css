@@ -193,6 +193,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   .steps::before, .steps::after { top: 18px; }
   .view-tools { right: 8px; bottom: 8px; gap: 4px; }
   .view-tools button, .view-tools select { padding-inline: 7px; font-size: 11px; }
+  .view-tools:lang(fr) { display: grid; grid-template-columns: minmax(0, 1fr) max-content max-content; left: auto; width: min(340px, calc(100% - 16px)); }
+  .view-tools:lang(fr) > * { min-height: 34px; white-space: nowrap; }
+  .view-tools:lang(fr) select { width: 100%; min-width: 0; max-width: none; text-overflow: ellipsis; }
   .results { margin-top: 8px; padding-inline: 15px; }
 }
 @media (max-width: 365px) {
@@ -200,6 +203,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   .header-tools { gap: 3px; }
   .view-tools { left: 8px; }
   .view-tools button { min-height: 31px; padding-inline: 5px; }
+  .view-tools:lang(fr) > * { font-size: 10px; padding-inline: 4px; }
   .step-dot { width: 32px; height: 32px; }
   .steps::before, .steps::after { top: 15px; }
   .stepper > .step-arrow { width: 29px; height: 29px; }
