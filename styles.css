@@ -149,6 +149,11 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 @media (min-width: 1111px) {
   .metric dd .limit { min-width: 7ch; }
 }
+@media (min-width: 921px) {
+  .metric .delta { padding: 2px 5px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.05; letter-spacing: -.015em; }
+  .metric .delta[data-direction="down"] { background: var(--pass-tint); color: var(--pass); }
+  .metric .delta[data-direction="up"] { background: var(--fail-tint); color: var(--fail); }
+}
 @media (max-width: 1050px) {
   .sheet { width: calc(100% - 40px); }
   .workbench { column-gap: 16px; grid-template-columns: minmax(0, 1.54fr) minmax(300px, 1fr); }
@@ -189,7 +194,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   .metric dt { display: grid; grid-template-columns: minmax(0, 1fr) max-content; grid-template-areas: "name delta" "unit delta"; align-items: start; gap: 1px 5px; }
   .metric dt strong { grid-area: name; font-size: 13px; }
   .metric dt small { grid-area: unit; }
-  .metric dt .delta { grid-area: delta; padding: 2px 4px; border-radius: 6px; font-size: 10px; }
+  .metric dt .delta { grid-area: delta; padding: 3px 6px; font-size: clamp(13px, 1.08vw, 16px); }
   .metric dd { justify-content: space-between; gap: 4px; }
   .metric dd .limit { min-width: 0; }
   .metric .state { min-width: 0; padding-inline: 4px; }
@@ -210,6 +215,10 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 }
 @media (min-width: 1200px) and (max-height: 900px) {
   .metric { padding-block: 5px; }
+}
+@media (min-width: 1200px) and (max-width: 1260px) {
+  .metric { padding-inline: 6px; }
+  .metric dt .delta { padding-inline: 4px; }
 }
 @media (min-width: 1200px) and (max-width: 1300px) {
   .metric:lang(fr) { padding-inline: 6px; }
