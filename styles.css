@@ -82,6 +82,8 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .metric .delta { padding: 1px 3px; border-radius: 4px; background: #f0eff0; font-variant-numeric: tabular-nums; }
 .metric .delta[data-direction="down"] { color: #216346; }
 .metric .delta[data-direction="up"] { color: #992e2e; }
+.metric .delta.is-estimate[data-direction="down"] { background: var(--pass-tint); color: var(--pass); }
+.metric .delta.is-estimate[data-direction="up"] { background: var(--fail-tint); color: var(--fail); }
 .metric dd { display: flex; align-items: baseline; gap: 5px; color: var(--quiet); font: 11px/1.1 var(--mono); text-align: right; white-space: nowrap; }
 .metric dd strong { font-size: clamp(14px, 1.25vw, 18px); color: var(--ink); }
 .metric dd .limit { min-width: 5ch; }

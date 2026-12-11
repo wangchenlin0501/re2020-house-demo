@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const { metrics, versions, insulation, constructionU } = window.re2020;
+  const { metrics, versions, insulation, insulationSurfaces } = window.re2020;
   const byId = (id) => document.getElementById(id);
   const sheet = document.querySelector(".sheet");
   const viewport = byId("viewport");
@@ -22,6 +22,10 @@
   const staticCopy = [...document.querySelectorAll("[data-copy]")].map((node) => [node, node.textContent]);
   const staticLabels = [...document.querySelectorAll("[data-local-label]")].map((node) => [node, node.getAttribute("aria-label")]);
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const transmissionSavings = Object.fromEntries(Object.entries(insulationSurfaces).map(([key, surfaces]) => [
+    key, surfaces.reduce((total, { area, b, u: [before, after] }) => total + area * b * (before - after), 0),
+  ]));
+  const totalTransmissionSaving = Object.values(transmissionSavings).reduce((total, saving) => total + saving, 0);
   let language = "en";
   let format;
   let area;
@@ -119,23 +123,25 @@
       change.textContent = translate(detail.change);
       readout.replaceChildren(change, document.createTextNode(` · ${translate(detail.description)}`));
     } else {
-      readout.textContent = translate("Select a construction to highlight it. The indicators show the complete V1 package.");
+      readout.textContent = translate("Select a construction to see its share of the V1 changes.");
     }
   }
 
   function showConstructionImpact() {
     constructionImpact.hidden = !detail;
     if (!detail) return;
-    const [before, after] = constructionU[detail.key];
-    const percent = Math.round((1 - after / before) * 100);
+    const [{ u: [before, after] }] = insulationSurfaces[detail.key];
+    const saving = transmissionSavings[detail.key];
     const title = document.createElement("strong");
     title.textContent = translate(detail.label);
     const value = document.createElement("span");
-    value.textContent = translate("U-value {before} → {after} W/(m²·K)", {
+    value.textContent = translate("Reference U {before} → {after} W/(m²·K)", {
       before: area.format(before), after: area.format(after),
     });
     const meaning = document.createElement("small");
-    meaning.textContent = translate("{percent}% less heat transfer per m² at the same temperature difference.", { percent });
+    meaning.textContent = translate("Heat loss coefficient −{saving} W/K · {share}% of the total reduction", {
+      saving: format.format(saving), share: format.format(100 * saving / totalTransmissionSaving),
+    });
     constructionImpact.replaceChildren(title, value, meaning);
   }
 
@@ -179,13 +185,16 @@
     byId("step-tradeoff").textContent = item.tradeoff ? translate(item.tradeoff) : "";
     byId("step-tradeoff").hidden = !item.tradeoff || version === 1;
     byId("feature-detail").textContent = translate(item.detail);
+    byId("result-header").textContent = translate(detail ? "V1 result / limit" : "Result / limit");
 
+    const fraction = detail ? transmissionSavings[detail.key] / totalTransmissionSaving : 1;
     let passCount = 0;
     item.results.forEach(([result, limit], metricIndex) => {
       const { row, value, limit: limitNode, state, delta, unitNode } = metricRows[metricIndex];
-      const unit = translate(metrics[metricIndex].unit);
+      const metric = metrics[metricIndex];
+      const unit = translate(metric.unit);
       const over = result > limit;
-      const focused = item.highlight?.includes(metrics[metricIndex].series) || false;
+      const focused = item.highlight?.includes(metric.series) || false;
       if (!over) passCount += 1;
       row.classList.toggle("over", over);
       row.classList.toggle("is-key", focused);
@@ -197,12 +206,18 @@
       row.style.setProperty("--limit", `${limit / ranges[metricIndex] * 100}%`);
       delta.hidden = version === 0;
       if (version > 0) {
-        const change = (displayedTenths(result) - displayedTenths(versions[version - 1].results[metricIndex][0])) / 10;
-        const changeLabel = change === 0 ? format.format(0) : displayDelta(change);
-        delta.textContent = changeLabel;
+        const previousResult = versions[version - 1].results[metricIndex][0];
+        const estimated = Boolean(detail && metric.insulationShare);
+        const change = estimated ? fraction * (result - previousResult)
+          : (displayedTenths(result) - displayedTenths(previousResult)) / 10;
+        const changeLabel = displayedTenths(change) === 0 ? format.format(0) : displayDelta(change);
+        delta.textContent = estimated ? `≈ ${changeLabel}` : changeLabel;
+        delta.classList.toggle("is-estimate", estimated);
         delta.dataset.direction = change < 0 ? "down" : change > 0 ? "up" : "same";
-        delta.setAttribute("aria-label", translate("Change from {version}: {delta} {unit}",
-          { version: `V${version - 1}`, delta: changeLabel, unit }));
+        delta.setAttribute("aria-label", translate(estimated
+          ? "Estimated share for {construction}: {delta} {unit}"
+          : "Change from {version}: {delta} {unit}",
+          { construction: detail ? translate(detail.label) : "", version: `V${version - 1}`, delta: changeLabel, unit }));
       }
     });
 
@@ -235,8 +250,8 @@
     showConstructionImpact();
     const deltaCaption = byId("delta-caption");
     deltaCaption.hidden = version === 0;
-    deltaCaption.textContent = version === 1 && detail
-      ? translate("Change in V1 is for the whole insulation package.")
+    deltaCaption.textContent = detail
+      ? translate("≈ Component share · other deltas show the full V0→V1 change")
       : translate("Δ vs {version}", { version: `V${version - 1}` });
   }
 

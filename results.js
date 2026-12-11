@@ -1,13 +1,23 @@
 "use strict";
 
 window.re2020 = {
-  constructionU: {
-    facade: [0.4331, 0.1961],
-    floor: [0.4747, 0.2368],
-    attic: [0.4636, 0.1025],
-    leisure: [0.7253, 0.1961],
-    basement: [0.7422, 0.3646],
-    stairs: [0.5216, 0.3646],
+  // Net opaque area and adjacent-space adjustment from V0 Entree.xml, with V0/V1 U-values.
+  // The first entry in each group supplies the representative U-value shown in the detail card.
+  insulationSurfaces: {
+    facade: [{ area: 64.107, b: 1, u: [0.4331, 0.1961] }],
+    floor: [
+      { area: 35.855, b: 1, u: [0.4747, 0.2368] },
+      { area: 21.379, b: 0.8889, u: [0.5390, 0.2392] },
+      { area: 21.449, b: 0.8157, u: [0.5390, 0.2392] },
+      { area: 3.323, b: 0.6391, u: [0.5390, 0.2392] },
+    ],
+    attic: [{ area: 98.398, b: 0.9619, u: [0.4636, 0.1025] }],
+    leisure: [{ area: 13.335, b: 1, u: [0.7253, 0.1961] }],
+    basement: [
+      { area: 5.931, b: 0.6391, u: [0.7422, 0.3646] },
+      { area: 7.159, b: 0.8157, u: [0.7422, 0.3646] },
+    ],
+    stairs: [{ area: 14.301, b: 0.6391, u: [0.5216, 0.3646] }],
   },
   insulation: [
     { key: "facade", label: "Exterior walls", change: "8 → 20 cm EPS", description: "Added inside the exposed ground-floor façades. The west party wall keeps its existing construction.", camera: [10, 10, 20], focus: [-0.3, 1.65, -1.2], size: 12.2 },
@@ -18,11 +28,11 @@ window.re2020 = {
     { key: "stairs", label: "Stairwell partitions", change: "0 → 10 cm EPS", description: "Added where heated ground-floor rooms meet the unheated stairwell.", section: "plan-cut", camera: [9, 22, 2.7], focus: [5.1, 0.15, 0.4], size: 5.6 },
   ],
   metrics: [
-    { name: "Bbio", unit: "pts", series: "Bbio" },
+    { name: "Bbio", unit: "pts", series: "Bbio", insulationShare: true },
     { name: "DH", unit: "°C·h", series: "DH" },
-    { name: "Cep", unit: "kWhₚₑ/m²·yr", series: "Cep" },
-    { name: "Cep,nr", unit: "kWhₚₑ/m²·yr", series: "Cep,nr" },
-    { name: "Ic,énergie", unit: "kg CO₂e/m²", series: "Ic,énergie" },
+    { name: "Cep", unit: "kWhₚₑ/m²·yr", series: "Cep", insulationShare: true },
+    { name: "Cep,nr", unit: "kWhₚₑ/m²·yr", series: "Cep,nr", insulationShare: true },
+    { name: "Ic,énergie", unit: "kg CO₂e/m²", series: "Ic,énergie", insulationShare: true },
     { name: "Ic,construction", unit: "kg CO₂e/m²", series: "Ic,construction" },
   ],
   versions: [
