@@ -82,7 +82,7 @@
     button.type = "button";
     button.className = "step-button";
     button.setAttribute("aria-label", `V${index} · ${item.label}`);
-    button.innerHTML = `<span class="step-dot"><svg viewBox="0 0 24 24" aria-hidden="true">${stepIcons[index]}</svg></span><span>${item.label}</span>`;
+    button.innerHTML = `<span class="step-dot"><svg viewBox="0 0 24 24" aria-hidden="true">${stepIcons[index]}</svg></span><span>V${index} ${item.label}</span>`;
     button.addEventListener("click", () => selectVersion(index));
     listItem.append(button);
     steps.append(listItem);
@@ -117,13 +117,16 @@
     return button;
   });
 
-  function showInsulation() {
+  function showInsulation(detailStep) {
     inspector.hidden = version !== 1;
     viewport.dataset.insulation = detail?.key || "";
     overview.setAttribute("aria-pressed", String(!detail));
     detailButtons.forEach((button, index) => {
-      button.textContent = translate(insulation[index].label);
-      button.setAttribute("aria-pressed", String(insulation[index] === detail));
+      const step = index + 1;
+      button.textContent = `${step} ${translate(insulation[index].label)}`;
+      button.setAttribute("aria-pressed", String(step <= detailStep));
+      if (step === detailStep) button.setAttribute("aria-current", "step");
+      else button.removeAttribute("aria-current");
     });
     if (detail) {
       const change = document.createElement("strong");
@@ -191,10 +194,8 @@
     byId("step-version").textContent = versionLabel;
     byId("step-title").textContent = translate(item.title);
     byId("step-description").textContent = translate(item.description);
-    byId("step-tradeoff").textContent = item.tradeoff ? translate(item.tradeoff) : "";
-    byId("step-tradeoff").hidden = !item.tradeoff || version === 1;
     byId("feature-detail").textContent = translate(item.detail);
-    byId("result-header").textContent = translate(detail ? "Demo cumulative / V1 result" : "Result / limit");
+    byId("result-header").textContent = translate(detail ? "Cumulative demo / limit" : "Result / limit");
     sheet.classList.toggle("show-insulation-breakdown", Boolean(detail));
 
     let passCount = 0;
@@ -202,21 +203,20 @@
       const { row, value, limit: limitNode, state, delta, unitNode } = metricRows[metricIndex];
       const metric = metrics[metricIndex];
       const unit = translate(metric.unit);
-      const over = result > limit;
       const focused = item.highlight?.includes(metric.series) || false;
       const previousResult = priorVersion?.results[metricIndex][0] ?? result;
       const packageChange = result - previousResult;
       const progress = metric.series === "Ic,construction" ? carbonProgress : transmissionProgress;
       const shownResult = detail ? previousResult + packageChange * progress[detailStep] : result;
       const priorResult = detail ? previousResult + packageChange * progress[detailStep - 1] : previousResult;
+      const over = shownResult > limit;
       if (!over) passCount += 1;
-      row.classList.toggle("over", over && !detail);
-      row.classList.toggle("is-key", focused);
+      row.classList.toggle("over", over);
+      row.classList.toggle("is-key", focused && !detail);
       value.textContent = format.format(shownResult);
-      limitNode.textContent = format.format(detail ? result : limit);
+      limitNode.textContent = format.format(limit);
       unitNode.textContent = unit;
       state.textContent = translate(over ? "Over" : "Pass");
-      state.hidden = Boolean(detail);
       row.style.setProperty("--fill", String(shownResult / ranges[metricIndex]));
       row.style.setProperty("--limit", `${limit / ranges[metricIndex] * 100}%`);
       delta.hidden = version === 0;
@@ -240,12 +240,12 @@
     byId("article").classList.toggle("over", short);
     byId("article").classList.toggle("is-key", Boolean(item.highlightArticle));
     const countLabel = translate("{count} of 6 within limits", { count: passCount });
-    byId("pass-count").textContent = detail ? translate("Detail {step} / {total}", { step: detailStep, total: insulation.length }) : countLabel;
+    byId("pass-count").textContent = detail ? translate("Cumulative {step} / {total}", { step: detailStep, total: insulation.length }) : countLabel;
     byId("pass-count").classList.toggle("complete", !detail && passCount === metrics.length);
 
     stepButtons.forEach((button, step) => {
       const label = translate(versions[step].label);
-      button.lastElementChild.textContent = label;
+      button.lastElementChild.textContent = `V${step} ${label}`;
       button.setAttribute("aria-label", `V${step} · ${label}`);
       if (step === version) button.setAttribute("aria-current", "step");
       else button.removeAttribute("aria-current");
@@ -257,7 +257,7 @@
     if (announce) {
       byId("announcement").textContent = `${versionLabel} · ${translate(item.title)}. ${countLabel}. ${translate("Glazed bay area")}: ${articleStatus}.`;
     }
-    showInsulation();
+    showInsulation(detailStep);
     showConstructionImpact();
     const deltaCaption = byId("delta-caption");
     deltaCaption.hidden = version === 0;

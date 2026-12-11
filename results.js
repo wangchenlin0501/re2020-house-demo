@@ -62,7 +62,6 @@ window.re2020 = {
     {
       label: "Shutters", title: "Motorized shutters", view: "exterior",
       description: "Nine PVC shutters reduce summer discomfort by 175.7 °C·h.",
-      tradeoff: "Construction carbon rises by about 48 kg CO₂e/m².",
       feature: "Motorized roller shutters", detail: "Nine glazed openings",
       results: [[69, 70.9], [751.6, 1250], [62.1, 72.7], [62.1, 53.3], [77.3698, 155.1064], [422.5381, 513.9519]],
       glazing: [17.25, 18.07],
@@ -73,7 +72,6 @@ window.re2020 = {
     {
       label: "Glazing", title: "Wider south glazing", view: "south",
       description: "Widening the living-room opening brings the glazed bay area above the Article 23.2 minimum.",
-      tradeoff: "Summer discomfort increases slightly, by 0.7 °C·h.",
       feature: "South living-room opening", detail: "1.30 m → 1.80 m wide · +50 cm",
       results: [[68.4, 70.9], [752.3, 1250], [61.8, 72.7], [61.8, 53.3], [77.0574, 155.1064], [426.5779, 513.9519]],
       glazing: [18.32, 18.07],
@@ -84,7 +82,6 @@ window.re2020 = {
     {
       label: "Solar PV", title: "Rooftop solar PV", view: "roof",
       description: "Solar PV reduces Cep,nr to 55.3. That is still 2.0 kWhₚₑ/m²·yr above the limit.",
-      tradeoff: "PV adds construction carbon. The PV adjustment raises its limit from 514.0 to 596.1 kg CO₂e/m².",
       feature: "South-facing solar array", detail: "6.0 kWp · 32.28 m² · 18° tilt",
       results: [[68.4, 70.9], [752.3, 1250], [55.3, 72.7], [55.3, 53.3], [69.3624, 155.1064], [528.7092, 596.0831]],
       glazing: [18.32, 18.07],
@@ -95,7 +92,6 @@ window.re2020 = {
     {
       label: "Heating", title: "Low-temperature heating", view: "thermal",
       description: "The heat pump and underfloor heating bring Cep,nr to 46.3, 13.1% below its limit.",
-      tradeoff: "All six indicators meet their limits and the glazed bay area meets its minimum.",
       feature: "Alféa Extensa S 5 heat pump", detail: "35/30 °C underfloor heating · COP 4.74 at A7/W35",
       results: [[68.4, 70.9], [752.3, 1250], [46.3, 72.7], [46.3, 53.3], [57.1792, 155.1064], [540.142, 594.4773]],
       glazing: [18.32, 18.07],
