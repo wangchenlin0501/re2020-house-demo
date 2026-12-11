@@ -114,7 +114,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .insulation-choices { grid-area: choices; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .insulation-choices button:hover, .overview:hover { background: var(--soft); }
 .insulation-choices button[aria-pressed="true"] { background: #55555a; color: #fff; border-color: #55555a; }
-.insulation-choices button[aria-current="step"], .overview[aria-pressed="true"] { background: #222; color: #fff; border-color: #222; }
+.insulation-choices button[aria-current="true"], .overview[aria-pressed="true"] { background: #222; color: #fff; border-color: #222; }
 .insulation-readout { grid-area: readout; font-size: 12px; line-height: 1.35; color: var(--quiet); }
 .insulation-readout strong { color: var(--ink); }
 

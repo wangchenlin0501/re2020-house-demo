@@ -759,7 +759,9 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const faceCut = { south: 0, east: 0 };
   let currentVersion = 0;
   let detailKey = null;
-  let growInsulation = false;
+  let selectedInsulation = new Set();
+  let growAllInsulation = false;
+  let growingInsulationKey = null;
   let activeView = "exterior";
   let currentWidth = 1.30;
   let frameWidth = 1;
@@ -812,10 +814,13 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const easeInOut = (value) => value * value * (3 - 2 * value);
   const retractFace = (cut) => easeInOut(clamp((cut - 0.16) / 0.70));
 
-  function setView(presentation, version, preset, animate, detail) {
-    growInsulation = version === 1 && (currentVersion !== 1 || detailKey !== (detail?.key || null));
+  function setView(presentation, version, preset, animate, detail, selectedKeys) {
+    const nextDetailKey = detail?.key || null;
+    growAllInsulation = version === 1 && currentVersion !== 1;
+    growingInsulationKey = version === 1 && !selectedInsulation.has(nextDetailKey) ? nextDetailKey : null;
+    selectedInsulation = new Set(selectedKeys);
     currentVersion = version;
-    detailKey = detail?.key || null;
+    detailKey = nextDetailKey;
     const destination = presets[preset] || (detail ? { ...detail, view: detail.section || "cutaway" } : presentation);
     activeView = destination.view;
     const now = performance.now();
@@ -899,7 +904,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     southReturn.visible = southOpen;
     eastReturn.visible = eastOpen;
     rooms.visible = cutAmount > 0.24;
-    insulation.visible = currentVersion >= 1 && revealBasement && (!growInsulation || elapsed > featureDelay);
+    insulation.visible = currentVersion >= 1 && revealBasement && (!growAllInsulation || elapsed > featureDelay);
     basementEastLining.visible = insulation.visible;
     floorSample.visible = activeView === "floor-cut" && detailKey === "floor" && revealBasement && elapsed > featureDelay;
     solar.visible = currentVersion >= 4 && cutAmount < 0.27;
@@ -911,8 +916,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
 
   function updateInsulationParts(parts, stage) {
     for (const { part, key, axis, proportion, wallFace, growth } of parts) {
-      const highlighted = currentVersion === 1 && (!detailKey || key === detailKey);
-      const growing = growInsulation && highlighted;
+      const highlighted = currentVersion === 1 && (!selectedInsulation.size || selectedInsulation.has(key));
+      const growing = highlighted && (growAllInsulation || growingInsulationKey === key);
       const thickness = growing ? T.MathUtils.lerp(proportion, 1, stage) : 1;
       part.material = highlighted ? colors.insulation : colors.foundation;
       part.scale[axis] = thickness;
