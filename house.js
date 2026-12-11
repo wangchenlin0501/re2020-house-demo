@@ -494,16 +494,19 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const stepTurn = { x: 5.24, z: 0.52, east: 0.81, width: 0.98 };
   const treadRun = (stepTurn.x - stairOpening.left) / 5;
   const stairRise = (mainY - basementY) / 15;
+  const treadFinish = 0.028;
   const riserTop = (index) => basementY + index * stairRise;
   for (let step = 0; step < 5; step += 1) {
     const positionX = stairOpening.left + (step + 0.5) * treadRun;
     for (const flight of [{ rise: step + 1, side: -1 }, { rise: 15 - step, side: 1 }]) {
       const top = riserTop(flight.rise);
       const positionZ = stepTurn.z + flight.side * (stepTurn.width + 0.03) / 2;
-      box(staircase, [treadRun, stairRise + 0.09, stepTurn.width - 0.12],
-        [positionX, top - (stairRise + 0.09) / 2, positionZ], colors.foundation, null);
-      box(staircase, [treadRun + 0.011, 0.028, stepTurn.width - 0.105],
-        [positionX, top - 0.014, positionZ], colors.oak);
+      const coreHeight = stairRise + 0.09 - treadFinish;
+      box(staircase, [treadRun, coreHeight, stepTurn.width - 0.12],
+        [positionX, top - treadFinish - coreHeight / 2, positionZ], colors.foundation, null);
+      const nosing = flight.rise === 15 ? 0 : 0.011;
+      box(staircase, [treadRun + nosing, treadFinish, stepTurn.width - 0.105],
+        [positionX, top - treadFinish / 2, positionZ], colors.oak);
     }
   }
   for (let step = 0; step < 5; step += 1) {
@@ -518,12 +521,12 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     wedge.closePath();
     const top = riserTop(step + 6);
     const treadDepth = stairRise + 0.10;
-    const tread = mesh(staircase, new T.ExtrudeGeometry(wedge, { depth: treadDepth, bevelEnabled: false }), colors.foundation);
+    const tread = mesh(staircase, new T.ExtrudeGeometry(wedge, { depth: treadDepth - treadFinish, bevelEnabled: false }), colors.foundation, null);
     tread.rotation.x = -Math.PI / 2;
     tread.position.y = top - treadDepth;
-    const finish = mesh(staircase, new T.ExtrudeGeometry(wedge, { depth: 0.028, bevelEnabled: false }), colors.oak);
+    const finish = mesh(staircase, new T.ExtrudeGeometry(wedge, { depth: treadFinish, bevelEnabled: false }), colors.oak);
     finish.rotation.x = -Math.PI / 2;
-    finish.position.y = top - 0.027;
+    finish.position.y = top - treadFinish;
   }
 
   const roofAttic = group(roof);

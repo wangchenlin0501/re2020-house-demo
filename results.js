@@ -19,6 +19,9 @@ window.re2020 = {
     ],
     stairs: [{ area: 14.301, b: 0.6391, u: [0.5216, 0.3646] }],
   },
+  // Change in dynamic insulation carbon from the V0/V1 ACV exports, in kg CO₂e.
+  // Shared exterior and interior wall material groups are split by added insulation volume.
+  insulationCarbon: { facade: 458.00, floor: 542.14, attic: 3167.60, leisure: 127.02, basement: 83.40, stairs: 151.86 },
   insulation: [
     { key: "facade", label: "Exterior walls", change: "8 → 20 cm EPS", description: "Added inside the exposed ground-floor façades. The west party wall keeps its existing construction.", camera: [10, 10, 20], focus: [-0.3, 1.65, -1.2], size: 12.2 },
     { key: "floor", label: "Ground floor", change: "6 → 16 cm EPS", description: "Insulation below the heated floor over the crawlspace and unheated basement.", section: "floor-cut", camera: [10.5, 5.3, 25], focus: [-0.45, -0.02, 2.4], size: 10.3 },
@@ -28,11 +31,11 @@ window.re2020 = {
     { key: "stairs", label: "Stairwell partitions", change: "0 → 10 cm EPS", description: "Added where heated ground-floor rooms meet the unheated stairwell.", section: "plan-cut", camera: [9, 22, 2.7], focus: [5.1, 0.15, 0.4], size: 5.6 },
   ],
   metrics: [
-    { name: "Bbio", unit: "pts", series: "Bbio", insulationShare: true },
+    { name: "Bbio", unit: "pts", series: "Bbio" },
     { name: "DH", unit: "°C·h", series: "DH" },
-    { name: "Cep", unit: "kWhₚₑ/m²·yr", series: "Cep", insulationShare: true },
-    { name: "Cep,nr", unit: "kWhₚₑ/m²·yr", series: "Cep,nr", insulationShare: true },
-    { name: "Ic,énergie", unit: "kg CO₂e/m²", series: "Ic,énergie", insulationShare: true },
+    { name: "Cep", unit: "kWhₚₑ/m²·yr", series: "Cep" },
+    { name: "Cep,nr", unit: "kWhₚₑ/m²·yr", series: "Cep,nr" },
+    { name: "Ic,énergie", unit: "kg CO₂e/m²", series: "Ic,énergie" },
     { name: "Ic,construction", unit: "kg CO₂e/m²", series: "Ic,construction" },
   ],
   versions: [

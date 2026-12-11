@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const { metrics, versions, insulation, insulationSurfaces } = window.re2020;
+  const { metrics, versions, insulation, insulationSurfaces, insulationCarbon } = window.re2020;
   const byId = (id) => document.getElementById(id);
   const sheet = document.querySelector(".sheet");
   const viewport = byId("viewport");
@@ -15,7 +15,6 @@
   const inspector = byId("insulation-inspector");
   const overview = byId("insulation-overview");
   const detailChoices = byId("insulation-choices");
-  const detailSelect = byId("insulation-select");
   const readout = byId("insulation-readout");
   const fullscreen = byId("fullscreen");
   const languageSelect = byId("language");
@@ -27,6 +26,13 @@
     key, surfaces.reduce((total, { area, b, u: [before, after] }) => total + area * b * (before - after), 0),
   ]));
   const totalTransmissionSaving = Object.values(transmissionSavings).reduce((total, saving) => total + saving, 0);
+  function cumulativeShares(weights) {
+    const sums = [0];
+    for (const { key } of insulation) sums.push(sums.at(-1) + weights[key]);
+    return sums.map((sum) => sum / sums.at(-1));
+  }
+  const transmissionProgress = cumulativeShares(transmissionSavings);
+  const carbonProgress = cumulativeShares(insulationCarbon);
   let language = "en";
   let format;
   let area;
@@ -108,7 +114,6 @@
     button.setAttribute("aria-pressed", "false");
     button.addEventListener("click", () => selectDetail(item));
     detailChoices.append(button);
-    detailSelect.add(new Option(item.label, item.key));
     return button;
   });
 
@@ -117,12 +122,9 @@
     viewport.dataset.insulation = detail?.key || "";
     overview.setAttribute("aria-pressed", String(!detail));
     detailButtons.forEach((button, index) => {
-      const label = translate(insulation[index].label);
-      button.textContent = label;
-      detailSelect.options[index + 1].textContent = label;
+      button.textContent = translate(insulation[index].label);
       button.setAttribute("aria-pressed", String(insulation[index] === detail));
     });
-    detailSelect.value = detail?.key || "";
     if (detail) {
       const change = document.createElement("strong");
       change.textContent = translate(detail.change);
@@ -182,6 +184,8 @@
 
   function renderVersion(announce) {
     const item = versions[version];
+    const priorVersion = versions[version - 1];
+    const detailStep = insulation.indexOf(detail) + 1;
     const versionLabel = `V${version}`;
     sheet.dataset.version = versionLabel;
     byId("step-version").textContent = versionLabel;
@@ -190,9 +194,9 @@
     byId("step-tradeoff").textContent = item.tradeoff ? translate(item.tradeoff) : "";
     byId("step-tradeoff").hidden = !item.tradeoff || version === 1;
     byId("feature-detail").textContent = translate(item.detail);
-    byId("result-header").textContent = translate(detail ? "V1 result / limit" : "Result / limit");
+    byId("result-header").textContent = translate(detail ? "Demo cumulative / V1 result" : "Result / limit");
+    sheet.classList.toggle("show-insulation-breakdown", Boolean(detail));
 
-    const fraction = detail ? transmissionSavings[detail.key] / totalTransmissionSaving : 1;
     let passCount = 0;
     item.results.forEach(([result, limit], metricIndex) => {
       const { row, value, limit: limitNode, state, delta, unitNode } = metricRows[metricIndex];
@@ -200,27 +204,29 @@
       const unit = translate(metric.unit);
       const over = result > limit;
       const focused = item.highlight?.includes(metric.series) || false;
+      const previousResult = priorVersion?.results[metricIndex][0] ?? result;
+      const packageChange = result - previousResult;
+      const progress = metric.series === "Ic,construction" ? carbonProgress : transmissionProgress;
+      const shownResult = detail ? previousResult + packageChange * progress[detailStep] : result;
+      const priorResult = detail ? previousResult + packageChange * progress[detailStep - 1] : previousResult;
       if (!over) passCount += 1;
-      row.classList.toggle("over", over);
+      row.classList.toggle("over", over && !detail);
       row.classList.toggle("is-key", focused);
-      value.textContent = format.format(result);
-      limitNode.textContent = format.format(limit);
+      value.textContent = format.format(shownResult);
+      limitNode.textContent = format.format(detail ? result : limit);
       unitNode.textContent = unit;
       state.textContent = translate(over ? "Over" : "Pass");
-      row.style.setProperty("--fill", String(result / ranges[metricIndex]));
+      state.hidden = Boolean(detail);
+      row.style.setProperty("--fill", String(shownResult / ranges[metricIndex]));
       row.style.setProperty("--limit", `${limit / ranges[metricIndex] * 100}%`);
       delta.hidden = version === 0;
       if (version > 0) {
-        const previousResult = versions[version - 1].results[metricIndex][0];
-        const estimated = Boolean(detail && metric.insulationShare);
-        const change = estimated ? fraction * (result - previousResult)
-          : (displayedTenths(result) - displayedTenths(previousResult)) / 10;
-        const changeLabel = displayedTenths(change) === 0 ? format.format(0) : displayDelta(change);
-        delta.textContent = estimated ? `≈ ${changeLabel}` : changeLabel;
-        delta.classList.toggle("is-estimate", estimated);
+        const change = (displayedTenths(shownResult) - displayedTenths(priorResult)) / 10;
+        const changeLabel = change === 0 ? format.format(0) : displayDelta(change);
+        delta.textContent = changeLabel;
         delta.dataset.direction = change < 0 ? "down" : change > 0 ? "up" : "same";
-        delta.setAttribute("aria-label", translate(estimated
-          ? "Estimated share for {construction}: {delta} {unit}"
+        delta.setAttribute("aria-label", translate(detail
+          ? "Share for {construction}: {delta} {unit}"
           : "Change from {version}: {delta} {unit}",
           { construction: detail ? translate(detail.label) : "", version: `V${version - 1}`, delta: changeLabel, unit }));
       }
@@ -234,8 +240,8 @@
     byId("article").classList.toggle("over", short);
     byId("article").classList.toggle("is-key", Boolean(item.highlightArticle));
     const countLabel = translate("{count} of 6 within limits", { count: passCount });
-    byId("pass-count").textContent = countLabel;
-    byId("pass-count").classList.toggle("complete", passCount === metrics.length);
+    byId("pass-count").textContent = detail ? translate("Detail {step} / {total}", { step: detailStep, total: insulation.length }) : countLabel;
+    byId("pass-count").classList.toggle("complete", !detail && passCount === metrics.length);
 
     stepButtons.forEach((button, step) => {
       const label = translate(versions[step].label);
@@ -256,7 +262,7 @@
     const deltaCaption = byId("delta-caption");
     deltaCaption.hidden = version === 0;
     deltaCaption.textContent = detail
-      ? translate("≈ Component share · other deltas show the full V0→V1 change")
+      ? translate("Deltas show each detail’s share of the V0→V1 change.")
       : translate("Δ vs {version}", { version: `V${version - 1}` });
   }
 
@@ -309,7 +315,6 @@
     sectionOverride = sectionSelect.value === "guided" ? null : sectionSelect.value;
     showView(true);
   });
-  detailSelect.addEventListener("change", () => selectDetail(insulation.find((item) => item.key === detailSelect.value) || null));
   resetView.addEventListener("click", () => selectDetail(null));
   overview.addEventListener("click", () => selectDetail(null));
   labelsToggle.addEventListener("click", () => {

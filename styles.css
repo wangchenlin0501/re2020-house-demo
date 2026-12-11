@@ -11,7 +11,8 @@
   --pass-tint: #e8f4ec;
   --fail-tint: #fbedec;
   --card-radius: 22px;
-  --story-info-height: 166px;
+  --chapter-height: 93px;
+  --details-height: 73px;
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
   font: 16px/1.4 "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
@@ -82,8 +83,10 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .metric .delta { padding: 1px 3px; border-radius: 4px; background: #f0eff0; font-variant-numeric: tabular-nums; }
 .metric .delta[data-direction="down"] { color: #216346; }
 .metric .delta[data-direction="up"] { color: #992e2e; }
-.metric .delta.is-estimate[data-direction="down"] { background: var(--pass-tint); color: var(--pass); }
-.metric .delta.is-estimate[data-direction="up"] { background: var(--fail-tint); color: var(--fail); }
+.show-insulation-breakdown .metric .delta[data-direction="down"] { background: var(--pass-tint); color: var(--pass); }
+.show-insulation-breakdown .metric .delta[data-direction="up"] { background: var(--fail-tint); color: var(--fail); }
+.show-insulation-breakdown .metric-fill { background: #6a6a6a; }
+.show-insulation-breakdown .metric-marker { display: none; }
 .metric dd { display: flex; align-items: baseline; gap: 5px; color: var(--quiet); font: 11px/1.1 var(--mono); text-align: right; white-space: nowrap; }
 .metric dd strong { font-size: clamp(14px, 1.25vw, 18px); color: var(--ink); }
 .metric dd .limit { min-width: 5ch; }
@@ -107,21 +110,18 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .construction-impact span { font-variant-numeric: tabular-nums; font-family: var(--mono); }
 .construction-impact small { grid-column: 1 / -1; color: #594f43; font-size: 10px; }
 .step-tradeoff { margin-top: 8px; padding-top: 8px; border-top: 1px solid #e5e5e9; color: var(--ink); font-size: 12px; line-height: 1.35; font-weight: 600; }
-.insulation-inspector { grid-area: details; min-width: 0; padding-block: 7px; }
-.insulation-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
-.insulation-heading h3 { font-size: 14px; font-weight: 650; }
-.overview, .insulation-choices button, .insulation-select { min-height: 31px; border: 1px solid #dedede; border-radius: 10px; background: #fff; font-size: 11px; font-weight: 650; padding: 4px 7px; }
-.overview { min-height: 28px; }
-.insulation-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-.insulation-select { display: none; width: 100%; }
+.insulation-inspector { grid-area: details; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "title readout overview" "choices choices choices"; align-content: start; align-items: center; gap: 4px 12px; padding-block: 3px; }
+.insulation-inspector h3 { grid-area: title; font-size: 14px; font-weight: 650; }
+.overview, .insulation-choices button { min-height: 31px; border: 1px solid #dedede; border-radius: 10px; background: #fff; font-size: 11px; font-weight: 650; padding: 4px 7px; }
+.overview { grid-area: overview; min-height: 28px; }
+.insulation-choices { grid-area: choices; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .insulation-choices button:hover, .overview:hover { background: var(--soft); }
 .insulation-choices button[aria-pressed="true"], .overview[aria-pressed="true"] { background: #222; color: #fff; border-color: #222; }
-.insulation-readout { margin-top: 7px; min-height: 34px; font-size: 12px; line-height: 1.35; color: var(--quiet); }
+.insulation-readout { grid-area: readout; font-size: 12px; line-height: 1.35; color: var(--quiet); }
 .insulation-readout strong { color: var(--ink); }
 
-.story { grid-area: story; min-width: 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(310px, 1fr); grid-template-areas: "chapter details" "steps steps"; grid-template-rows: minmax(var(--story-info-height), auto) auto; column-gap: 22px; }
+.story { grid-area: story; min-width: 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "chapter" "details" "steps"; grid-template-rows: minmax(var(--chapter-height), auto) minmax(var(--details-height), auto) auto; }
 .chapter { grid-area: chapter; padding: 9px 0 10px; }
-.sheet:not([data-version="V1"]) .chapter { grid-column: 1 / -1; }
 .chapter-heading { display: flex; align-items: baseline; gap: 9px; }
 #step-version { font-size: 12px; font-weight: 700; color: var(--quiet); }
 .step-copy h2 { font-size: clamp(1.25rem, 2.13vw, 1.85rem); font-weight: 650; letter-spacing: -.034em; line-height: 1.1; }
@@ -150,35 +150,35 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 @media (max-width: 1050px) {
   .sheet { width: calc(100% - 40px); }
   .workbench { column-gap: 16px; grid-template-columns: minmax(0, 1.54fr) minmax(300px, 1fr); }
-  .insulation-choices, .insulation-heading .overview { display: none; }
-  .insulation-select { display: block; min-height: 36px; }
 }
 @media (min-width: 921px) and (max-height: 840px), (min-width: 921px) and (max-width: 1110px) {
-  :root { --story-info-height: 137px; }
+  :root { --chapter-height: 83px; --details-height: 60px; }
   .sheet { padding-block: 10px 10px; }
   .masthead { padding-bottom: 10px; }
-  .viewport { height: clamp(423px, calc(100svh - 302px), 540px); }
-  .chapter { padding-block: 7px; }
-  .results { padding: 9px 10px; }
+  .viewport { height: clamp(419px, calc(100svh - 309px), 540px); }
+  .chapter { padding-block: 4px; }
+  .results { padding: 7px 10px; }
   .results-title { padding-bottom: 5px; }
   .metric { min-height: 33px; gap: 2px 7px; padding-block: 3px; }
   .construction-impact { margin-bottom: 4px; padding-block: 5px; }
   .delta-caption { margin-top: 3px; }
   .article { margin-top: 5px; padding-block: 6px; }
-  .insulation-readout { min-height: 0; margin-top: 5px; }
-  .insulation-inspector { padding-block: 5px; }
+  .insulation-inspector { padding-block: 2px; }
   .overview, .insulation-choices button { min-height: 26px; }
 }
 @media (min-width: 921px) and (max-width: 1110px) {
-  .viewport { height: clamp(430px, calc(100svh - 302px), 620px); }
+  .viewport { height: clamp(426px, calc(100svh - 309px), 620px); }
 }
 @media (max-width: 920px) {
+  :root { --chapter-height: 130px; --details-height: 130px; }
   .sheet { width: calc(100% - 24px); padding-top: 15px; }
   .masthead h1 { font-size: clamp(1.75rem, 6vw, 2.5rem); }
   .workbench { grid-template-columns: minmax(0, 1fr); grid-template-areas: "model" "story" "results"; row-gap: 9px; }
   .viewport { height: clamp(316px, 76vw, 420px); }
-  .story { grid-template-columns: minmax(0, 1fr); grid-template-areas: "chapter" "details" "steps"; grid-template-rows: minmax(130px, auto) minmax(111px, auto) auto; }
-  .insulation-inspector { padding-top: 1px; }
+  .insulation-inspector { grid-template-areas: "title . overview" "choices choices choices" "readout readout readout"; padding-block: 1px 5px; }
+  .insulation-choices { display: flex; overflow-x: auto; padding: 4px; margin-inline: -4px; scrollbar-width: thin; }
+  .insulation-choices button { flex: 1 0 auto; min-height: 37px; }
+  .insulation-choices button:focus-visible { outline-offset: 1px; }
   .step-arrow { width: 34px; height: 34px; }
   .stepper { gap: 3px; }
   .step-button { font-size: 10px; }
@@ -187,9 +187,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   .view-tools { right: 8px; bottom: 8px; gap: 4px; }
   .view-tools button, .view-tools select { padding-inline: 7px; font-size: 11px; }
   .results { margin-top: 8px; }
-  .insulation-select { min-height: 37px; }
 }
 @media (max-width: 365px) {
+  :root { --chapter-height: 143px; --details-height: 142px; }
   .masthead { align-items: start; }
   .header-tools { gap: 3px; }
   .view-tools { left: 8px; }
@@ -197,12 +197,11 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   .step-dot { width: 32px; height: 32px; }
   .steps::before, .steps::after { top: 15px; }
   .stepper > .step-arrow { width: 29px; height: 29px; }
-  .story { grid-template-rows: minmax(143px, auto) minmax(127px, auto) auto; }
   .results { padding-inline: 8px; }
   .metric dd { gap: 3px; }
 }
 @media (max-width: 300px) {
-  .story { grid-template-rows: minmax(160px, auto) minmax(128px, auto) auto; }
+  :root { --chapter-height: 160px; --details-height: 156px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; }
