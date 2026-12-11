@@ -29,7 +29,7 @@ window.re2020Dictionary = {
   "Δ vs {version}": ["Δ par rapport à {version}", "较 {version} 变化"],
   "V1 result / limit": ["Résultat V1 / seuil", "V1 实算值 / 限值"],
   "≈ Component share · other deltas show the full V0→V1 change": ["≈ Part par paroi · autres écarts pour l’ensemble de V0→V1", "≈ 构造分摊 · 其余为 V0→V1 总变化"],
-  "Reference U {before} → {after} W/(m²·K)": ["U de référence {before} → {after} W/(m²·K)", "代表性 U 值 {before} → {after} W/(m²·K)"],
+  "Reference U {before} → {after} W/(m²·K)": ["U réf. {before} → {after} W/(m²·K)", "代表性 U 值 {before} → {after} W/(m²·K)"],
   "Heat loss coefficient −{saving} W/K · {share}% of the total reduction": ["Déperditions −{saving} W/K · {share} % de la réduction totale", "传热损失系数 −{saving} W/K · 占总降幅 {share}%"],
   "Previous version": ["Version précédente", "上一版本"],
   "Next version": ["Version suivante", "下一版本"],

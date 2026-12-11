@@ -15,6 +15,7 @@
   const inspector = byId("insulation-inspector");
   const overview = byId("insulation-overview");
   const detailChoices = byId("insulation-choices");
+  const detailSelect = byId("insulation-select");
   const readout = byId("insulation-readout");
   const fullscreen = byId("fullscreen");
   const languageSelect = byId("language");
@@ -107,6 +108,7 @@
     button.setAttribute("aria-pressed", "false");
     button.addEventListener("click", () => selectDetail(item));
     detailChoices.append(button);
+    detailSelect.add(new Option(item.label, item.key));
     return button;
   });
 
@@ -115,9 +117,12 @@
     viewport.dataset.insulation = detail?.key || "";
     overview.setAttribute("aria-pressed", String(!detail));
     detailButtons.forEach((button, index) => {
-      button.textContent = translate(insulation[index].label);
+      const label = translate(insulation[index].label);
+      button.textContent = label;
+      detailSelect.options[index + 1].textContent = label;
       button.setAttribute("aria-pressed", String(insulation[index] === detail));
     });
+    detailSelect.value = detail?.key || "";
     if (detail) {
       const change = document.createElement("strong");
       change.textContent = translate(detail.change);
@@ -304,6 +309,7 @@
     sectionOverride = sectionSelect.value === "guided" ? null : sectionSelect.value;
     showView(true);
   });
+  detailSelect.addEventListener("change", () => selectDetail(insulation.find((item) => item.key === detailSelect.value) || null));
   resetView.addEventListener("click", () => selectDetail(null));
   overview.addEventListener("click", () => selectDetail(null));
   labelsToggle.addEventListener("click", () => {
