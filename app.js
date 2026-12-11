@@ -92,7 +92,7 @@
     row.className = "metric";
     row.innerHTML = `
       <dt><strong>${name}</strong><small>${unit}</small><small class="delta" hidden></small></dt>
-      <dd><strong class="display-value"></strong><span aria-hidden="true">/</span><span class="limit"></span><span class="state"></span></dd>
+      <dd><span class="metric-reading"><strong class="display-value"></strong><span aria-hidden="true">/</span><span class="limit"></span></span><span class="state"></span></dd>
       <div class="metric-track" aria-hidden="true"><span class="metric-fill"></span><span class="metric-marker"></span></div>`;
     byId("metrics").append(row);
     return {
