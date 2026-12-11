@@ -91,6 +91,7 @@
     return button;
   });
 
+  const insulationComparison = byId("insulation-comparison");
   const metricRows = metrics.map(({ name, unit }) => {
     const row = document.createElement("div");
     row.className = "metric";
@@ -99,7 +100,15 @@
       <dd><span class="metric-reading"><strong class="display-value"></strong><span aria-hidden="true">/</span><span class="limit"></span></span><span class="state"></span></dd>
       <div class="metric-track" aria-hidden="true"><span class="metric-fill"></span><span class="metric-marker"></span></div>`;
     byId("metrics").append(row);
+
+    const comparison = document.createElement("div");
+    comparison.innerHTML = `
+      <dt>${name}</dt>
+      <dd><strong class="comparison-value"></strong><small class="comparison-delta"></small></dd>`;
+    insulationComparison.append(comparison);
     return {
+      comparison, comparisonValue: comparison.querySelector(".comparison-value"),
+      comparisonDelta: comparison.querySelector(".comparison-delta"),
       row, delta: row.querySelector(".delta"), value: row.querySelector(".display-value"),
       limit: row.querySelector(".limit"), state: row.querySelector(".state"), unitNode: row.querySelector("dt small"),
     };
@@ -216,7 +225,7 @@
 
     let passCount = 0;
     item.results.forEach(([result, limit], metricIndex) => {
-      const { row, value, limit: limitNode, state, delta, unitNode } = metricRows[metricIndex];
+      const { row, value, limit: limitNode, state, delta, unitNode, comparison, comparisonValue, comparisonDelta } = metricRows[metricIndex];
       const metric = metrics[metricIndex];
       const unit = translate(metric.unit);
       const focused = item.highlight?.includes(metric.series) || false;
@@ -228,7 +237,8 @@
       if (!over) passCount += 1;
       row.classList.toggle("over", over);
       row.classList.toggle("is-key", focused && !detail);
-      value.textContent = format.format(shownResult);
+      const resultLabel = format.format(shownResult);
+      value.textContent = resultLabel;
       limitNode.textContent = format.format(limit);
       unitNode.textContent = unit;
       state.textContent = translate(over ? "Over" : "Pass");
@@ -238,10 +248,19 @@
       if (version > 0) {
         const change = (displayedTenths(shownResult) - displayedTenths(previousResult)) / 10;
         const changeLabel = change === 0 ? format.format(0) : displayDelta(change);
+        const direction = change < 0 ? "down" : change > 0 ? "up" : "same";
+        const changeDescription = translate("Change from {version}: {delta} {unit}",
+          { version: `V${version - 1}`, delta: changeLabel, unit });
         delta.textContent = changeLabel;
-        delta.dataset.direction = change < 0 ? "down" : change > 0 ? "up" : "same";
-        delta.setAttribute("aria-label", translate("Change from {version}: {delta} {unit}",
-          { version: `V${version - 1}`, delta: changeLabel, unit }));
+        delta.dataset.direction = direction;
+        delta.setAttribute("aria-label", changeDescription);
+        if (version === 1) {
+          comparison.classList.toggle("over", over);
+          comparisonValue.textContent = resultLabel;
+          comparisonDelta.textContent = changeLabel;
+          comparisonDelta.dataset.direction = direction;
+          comparisonDelta.setAttribute("aria-label", changeDescription);
+        }
       }
     });
 

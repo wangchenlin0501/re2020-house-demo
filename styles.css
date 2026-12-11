@@ -111,6 +111,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .insulation-inspector h3 { grid-area: title; font-size: 14px; font-weight: 650; }
 .overview, .insulation-choices button { min-height: 31px; border: 1px solid #dedede; border-radius: 10px; background: #fff; font-size: 11px; font-weight: 650; padding: 4px 7px; }
 .overview { grid-area: overview; min-height: 28px; }
+.insulation-comparison { display: none; }
 .insulation-choices { grid-area: choices; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .insulation-choices button:hover, .overview:hover { background: var(--soft); }
 .insulation-choices button[aria-pressed="true"] { background: #55555a; color: #fff; border-color: #55555a; }
@@ -306,6 +307,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   .step-button, .step-arrow, .insulation-inspector button { touch-action: manipulation; }
 
   .insulation-inspector {
+    grid-template-areas: "title overview" "comparison comparison" "choices choices" "readout readout";
     padding: 10px;
     gap: 6px;
     border: 1px solid #ededf0;
@@ -313,12 +315,45 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
     background: #f9f9fb;
   }
   .insulation-inspector h3 { font-size: 15px; }
+  .insulation-comparison {
+    grid-area: comparison;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px 5px;
+    padding: 7px 0 8px;
+    border-block: 1px solid #e6e6ec;
+  }
+  .insulation-comparison dt { color: var(--quiet); font-size: 11px; font-weight: 650; line-height: 1.15; }
+  .insulation-comparison dd {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    min-height: 20px;
+    margin-top: 2px;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .comparison-value { font-size: 15px; font-weight: 700; }
+  .insulation-comparison .over .comparison-value { color: var(--fail); }
+  .comparison-delta {
+    padding: 2px 3px;
+    border-radius: 6px;
+    background: #efeff2;
+    color: #525258;
+    font-size: 12px;
+    font-weight: 650;
+  }
+  .comparison-delta[data-direction="down"] { color: var(--pass); background: var(--pass-tint); }
+  .comparison-delta[data-direction="up"] { color: var(--fail); background: var(--fail-tint); }
   .insulation-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .insulation-choices button, .overview { min-height: 44px; font-size: 12px; padding: 5px 6px; line-height: 1.2; text-wrap: balance; }
   .insulation-choices button:focus-visible { outline-offset: 1px; }
   .insulation-readout { padding-top: 3px; }
 
   .results { margin: 0; padding: 13px; background: var(--surface); }
+  /* Prefer anchoring above the results when an insulation readout expands. */
+  .sheet[data-version="V1"] .results { overflow-anchor: none; }
   .results-title { gap: 6px; }
   .results-title h2 { font-size: 19px; }
   #pass-count { font-size: 11px; }
@@ -349,7 +384,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 
 @media (min-width: 620px) and (max-width: 920px) {
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .insulation-choices { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .insulation-comparison, .insulation-choices { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 @media (max-width: 374px) {
   .masthead {
