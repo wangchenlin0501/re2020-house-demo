@@ -74,13 +74,16 @@
     '<path d="M6 8h12l3 10H3zM5 13h14M11 8l-1 10m3-10 1 10m-2 0v3M5 4l-2 2m16-2 2 2"/>',
     '<path d="M4 8h10a2 2 0 0 1 0 4H7a2 2 0 0 0 0 4h13M17 13l3 3-3 3M5 5 2 8l3 3"/>',
   ];
+  const shortStepLabels = { Baseline: "Base", Insulation: "Insul.", Heating: "Heat" };
   const stepButtons = versions.map((item, index) => {
     const listItem = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
     button.className = "step-button";
     button.setAttribute("aria-label", `V${index} · ${item.label}`);
-    button.innerHTML = `<span class="step-dot"><svg viewBox="0 0 24 24" aria-hidden="true">${stepIcons[index]}</svg></span><span>V${index} ${item.label}</span>`;
+    const shortLabel = shortStepLabels[item.label];
+    button.innerHTML = `<span class="step-dot"><svg viewBox="0 0 24 24" aria-hidden="true">${stepIcons[index]}</svg></span>
+      <span class="step-caption"><span class="step-id">V${index}</span> <span class="step-name${shortLabel ? " full-label" : ""}">${item.label}</span>${shortLabel ? '<span class="short-label"></span>' : ""}</span>`;
     button.addEventListener("click", () => selectVersion(index));
     listItem.append(button);
     steps.append(listItem);
@@ -250,7 +253,9 @@
 
     stepButtons.forEach((button, step) => {
       const label = translate(versions[step].label);
-      button.lastElementChild.textContent = `V${step} ${label}`;
+      button.querySelector(".step-name").textContent = label;
+      const compact = button.querySelector(".short-label");
+      if (compact) compact.textContent = translate(shortStepLabels[versions[step].label]);
       button.setAttribute("aria-label", `V${step} · ${label}`);
       if (step === version) button.setAttribute("aria-current", "step");
       else button.removeAttribute("aria-current");
@@ -278,7 +283,10 @@
   }
 
   function labelFullscreen() {
-    fullscreen.textContent = translate(document.fullscreenElement ? "Exit fullscreen" : "Fullscreen");
+    const label = translate(document.fullscreenElement ? "Exit fullscreen" : "Fullscreen");
+    fullscreen.querySelector("span").textContent = label;
+    fullscreen.setAttribute("aria-label", label);
+    fullscreen.setAttribute("title", label);
   }
 
   function setLanguage(nextLanguage) {

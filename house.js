@@ -18,9 +18,18 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   controls.maxPolarAngle = Math.PI * 0.49;
   controls.minZoom = 0.45;
   controls.maxZoom = 3;
-  scene.add(new T.HemisphereLight(0xffffff, 0xaeaeae, 1.00));
-  const sunlight = new T.DirectionalLight(0xffffff, 0.55);
-  sunlight.position.set(-5, 11, 8);
+  scene.add(new T.HemisphereLight(0xffffff, 0xbcada1, 0.96));
+  const sunlight = new T.DirectionalLight(0xfff6e8, 0.61);
+  sunlight.position.set(-5.5, 14, 8);
+  sunlight.castShadow = true;
+  const compactScreen = window.matchMedia("(max-width: 700px)").matches;
+  sunlight.shadow.mapSize.setScalar(compactScreen ? 768 : 1536);
+  Object.assign(sunlight.shadow.camera, { left: -12, right: 12, top: 10, bottom: -10, near: 0.5, far: 31 });
+  sunlight.shadow.bias = -0.0007;
+  sunlight.shadow.normalBias = 0.035;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
   scene.add(sunlight);
 
   const width = 12.30;
@@ -47,61 +56,39 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     color: asLinear(color), roughness: 0.94, ...surface,
   });
 
-  function surfaceTexture(seed, density, brush = false) {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 192;
-    const context = canvas.getContext("2d");
-    const textureData = context.createImageData(canvas.width, canvas.height);
-    let randomSeed = seed;
-    for (let row = 0; row < canvas.height; row += 1) {
-      for (let column = 0; column < canvas.width; column += 1) {
-        randomSeed = (1664525 * randomSeed + 1013904223) >>> 0;
-        const noise = randomSeed / 4294967296 - 0.5;
-        const ripple = Math.sin(column * 0.29 + Math.cos(row * 0.06) * 1.65);
-        const height = 223 + noise * density + ripple * (brush ? 9 : 2);
-        const offset = (row * canvas.width + column) * 4;
-        textureData.data[offset] = height;
-        textureData.data[offset + 1] = height;
-        textureData.data[offset + 2] = height;
-        textureData.data[offset + 3] = 255;
-      }
-    }
-    context.putImageData(textureData, 0, 0);
-    return new T.CanvasTexture(canvas);
-  }
-
-  const plaster = surfaceTexture(83, 24);
-  const concrete = surfaceTexture(71, 44);
-  const soilGrain = surfaceTexture(39, 67);
-  const woodGrain = surfaceTexture(23, 12, true);
+  const textures = window.createHouseTextures(T, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+  const surface = (color, texture, bumpScale, roughness = 0.9) =>
+    material(color, { map: texture, bumpMap: texture, bumpScale, roughness });
   const colors = {
-    wall: material(0xebe0cb, { bumpMap: plaster, bumpScale: 0.012 }),
-    interior: material(0xf3ebdf, { bumpMap: plaster, bumpScale: 0.008 }),
-    foundation: material(0xbab5a8, { bumpMap: concrete, bumpScale: 0.021 }),
-    slab: material(0xe8e7e5, { bumpMap: concrete, bumpScale: 0.012 }),
-    aggregate: material(0xb7b2aa, { bumpMap: concrete, bumpScale: 0.025 }),
-    topping: material(0xe0d5c7, { bumpMap: plaster, bumpScale: 0.012 }),
-    roof: material(0x986858, { bumpMap: plaster, bumpScale: 0.019 }),
-    glass: material(0x728a92, { roughness: 0.27, metalness: 0.08 }),
-    frame: material(0x494945, { roughness: 0.51 }),
-    door: material(0x9d795e, { bumpMap: woodGrain, bumpScale: 0.022, roughness: 0.71 }),
-    oak: material(0xbc946c, { bumpMap: woodGrain, bumpScale: 0.011 }),
+    wall: surface(0xe9dbc5, textures.stucco, 0.023),
+    interior: surface(0xf1e9dd, textures.stucco, 0.012),
+    foundation: surface(0xb9b5ad, textures.concrete, 0.037),
+    slab: surface(0xe8e5e0, textures.concrete, 0.018),
+    aggregate: surface(0xbcb8b1, textures.concrete, 0.031),
+    topping: surface(0xe3d8c8, textures.stucco, 0.014),
+    roof: surface(0xad715d, textures.clay, 0.054, 0.84),
+    ridge: surface(0xad6e55, textures.stucco, 0.022, 0.84),
+    glass: material(0x77919a, { roughness: 0.2, metalness: 0.14 }),
+    frame: material(0x454441, { roughness: 0.51 }),
+    door: surface(0xa98262, textures.oak, 0.022, 0.63),
+    oak: surface(0xcc9e6d, textures.oak, 0.018, 0.56),
     metal: material(0x39464d, { metalness: 0.34, roughness: 0.36 }),
     wellGlass: material(0x9fc3ca, { transparent: true, opacity: 0.32, depthWrite: false, roughness: 0.14, metalness: 0.08 }),
     shutter: material(0x346694, { roughness: 0.46 }), shutterSlat: material(0x24496e),
-    insulation: material(0xdeae57, { bumpMap: plaster, bumpScale: 0.022 }), solar: material(0x38517b),
+    insulation: surface(0xe9b657, textures.foam, 0.017), solar: material(0x38517b),
     solarLine: material(0x6982a1), machine: material(0xe3e3e1), fan: material(0x545454),
     heated: material(0xeed8c9), cold: material(0xdadada),
-    earth: material(0xa28b73, { bumpMap: soilGrain, bumpScale: 0.045 }),
-    ground: material(0x9da578, { bumpMap: soilGrain, bumpScale: 0.025 }),
-    screed: material(0xd9d7d4, { bumpMap: concrete, bumpScale: 0.032 }),
-    paving: material(0xa6a6a4, { bumpMap: concrete, bumpScale: 0.022 }),
+    earth: surface(0xaa9175, textures.soil, 0.047),
+    ground: surface(0x9ca66f, textures.grass, 0.019),
+    screed: surface(0xdbdad6, textures.concrete, 0.025),
+    paving: surface(0xb1afab, textures.concrete, 0.03),
     garageDoor: material(0x606468, { roughness: 0.55 }),
     doorGroove: material(0x3e454c),
   };
-  const edgeMaterial = new T.LineBasicMaterial({ color: asLinear(0x555555), transparent: true, opacity: 0.31 });
+  const shadowCasters = new Set([colors.wall, colors.interior, colors.foundation, colors.roof,
+    colors.ridge, colors.insulation, colors.oak, colors.solar, colors.machine]);
+  const edgeMaterial = new T.LineBasicMaterial({ color: asLinear(0x555555), transparent: true, opacity: 0.23 });
   const strongEdge = new T.LineBasicMaterial({ color: asLinear(0x5c5c5c), transparent: true, opacity: 0.48 });
-  const roofLine = new T.LineBasicMaterial({ color: asLinear(0x71463b), transparent: true, opacity: 0.32 });
   const group = (parent) => {
     const object = new T.Group();
     parent.add(object);
@@ -109,12 +96,24 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   };
   const mesh = (parent, geometry, paint, outline = edgeMaterial) => {
     const item = new T.Mesh(geometry, paint);
+    item.castShadow = shadowCasters.has(paint);
+    item.receiveShadow = !paint.transparent;
     if (outline) item.add(new T.LineSegments(new T.EdgesGeometry(geometry), outline));
     parent.add(item);
     return item;
   };
   const box = (parent, sizes, center, paint, outline = edgeMaterial) => {
-    const item = mesh(parent, new T.BoxGeometry(...sizes), paint, outline);
+    const geometry = new T.BoxGeometry(...sizes);
+    if (paint.map) {
+      // Project each face in metres, so neighbouring slab and terrain pieces share a grain scale.
+      const { position, normal, uv } = geometry.attributes;
+      for (let index = 0; index < uv.count; index += 1) {
+        const x = position.getX(index) + center[0], y = position.getY(index) + center[1], z = position.getZ(index) + center[2];
+        const horizontal = normal.getY(index) !== 0;
+        uv.setXY(index, normal.getX(index) === 0 ? x : z, horizontal ? -z : y);
+      }
+    }
+    const item = mesh(parent, geometry, paint, outline);
     item.position.set(...center);
     return item;
   };
@@ -234,7 +233,10 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
       access.left + 0.13, backY + 0.014, backZ, access.right - 0.13, backY + 0.014, backZ,
       access.left + 0.13, frontY + 0.014, frontZ, access.right - 0.13, frontY + 0.014, frontZ,
     ], 3));
-    surface.setAttribute("uv", new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
+    surface.setAttribute("uv", new T.Float32BufferAttribute([
+      access.left + 0.13, -backZ, access.right - 0.13, -backZ,
+      access.left + 0.13, -frontZ, access.right - 0.13, -frontZ,
+    ], 2));
     surface.setIndex([0, 2, 1, 1, 2, 3]);
     surface.computeVertexNormals();
     mesh(terrain, surface, colors.paving, null);
@@ -535,22 +537,14 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   for (const direction of [-1, 1]) {
     const panel = box(roof, [width + 0.40, 0.14, roofSpan], [0, ceiling + roofRise / 2, direction * roofRun / 2], colors.roof, strongEdge);
     panel.rotation.x = direction * roofAngle;
-    const courses = 13;
-    const course = (roofSpan - 0.06) / courses;
-    const tileWidth = 0.34;
-    const tileEdges = [];
-    for (let row = 0; row < courses; row += 1) {
-      const start = -roofSpan / 2 + 0.03 + row * course;
-      if (row > 0) {
-        tileEdges.push(vector([-width / 2 - 0.15, 0.074, start]), vector([width / 2 + 0.15, 0.074, start]));
-      }
-      for (let column = -width / 2 - (row % 2) * tileWidth / 2; column < width / 2 + 0.12; column += tileWidth) {
-        tileEdges.push(vector([column, 0.074, start]), vector([column, 0.074, start + course]));
-      }
+    if (direction === -1) {
+      const { uv } = panel.geometry.attributes;
+      for (let index = 0; index < uv.count; index += 1) uv.setY(index, -uv.getY(index));
     }
-    panel.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(tileEdges), roofLine));
   }
-  box(roof, [width + 0.44, 0.09, 0.17], [0, ceiling + roofRise + 0.10, 0], colors.roof, strongEdge);
+  const ridgeCap = mesh(roof, new T.CylinderGeometry(0.096, 0.096, width + 0.39, 12), colors.ridge, null);
+  ridgeCap.rotation.z = Math.PI / 2;
+  ridgeCap.position.set(0, ceiling + roofRise + 0.105, 0);
   const roofPaints = new Map();
   roof.traverse((surface) => {
     if (!surface.material) return;
@@ -776,11 +770,14 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   let initialDrop = 0.02;
   let cameraMove = null;
   let frameRequest = 0;
+  let lastShadowFrame = -Infinity;
+  let shadowState;
   let anchor = 0;
 
   function updateProjection() {
     const aspect = frameWidth / frameHeight;
-    const height = viewSize * Math.max(1, 1.47 / aspect);
+    const minimumAspect = frameWidth <= 560 ? 1.60 : 1.47;
+    const height = viewSize * Math.max(1, minimumAspect / aspect);
     camera.left = -height * aspect / 2;
     camera.right = height * aspect / 2;
     camera.top = height / 2;
@@ -858,6 +855,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     cutAmount = T.MathUtils.lerp(openingMove.from, openingMove.to, eased);
     const roofFade = 1 - easeInOut(clamp((cutAmount - 0.4) / 0.54));
     roof.visible = roofFade > 0.005;
+    for (const piece of roof.children) if (piece.isMesh) piece.castShadow = roofFade > 0.85;
     roof.position.set(-1.0 * cutAmount, 2.95 * cutAmount, -2.0 * cutAmount);
     for (const [original, paint] of roofPaints) {
       paint.opacity = original.opacity * roofFade;
@@ -1008,8 +1006,16 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     controls.update();
     camera.updateMatrixWorld();
     updateLabels();
+    const settledAt = stateStart + featureDelay + 2150;
+    if (shadowState !== stateStart || (!motionPreference.matches && lastShadowFrame < settledAt
+      && (now >= settledAt || now - lastShadowFrame >= (compactScreen ? 70 : 36)))) {
+      renderer.shadowMap.needsUpdate = true;
+      lastShadowFrame = now;
+      shadowState = stateStart;
+    }
     renderer.render(scene, camera);
-    if (cameraMove || elapsed < featureDelay + 2150) schedule();
+    if (cameraMove || elapsed < featureDelay + 2150
+      || (!motionPreference.matches && lastShadowFrame < settledAt)) schedule();
   }
 
   function schedule() {
@@ -1019,6 +1025,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   controls.addEventListener("start", () => { cameraMove = null; });
   motionPreference.addEventListener("change", () => {
     controls.enableDamping = !motionPreference.matches;
+    shadowState = undefined;
     schedule();
   });
 
