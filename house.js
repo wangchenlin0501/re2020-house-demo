@@ -12,10 +12,11 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
   const controls = new T.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = !motionPreference.matches;
-  controls.enablePan = false;
+  controls.enablePan = true;
+  controls.screenSpacePanning = true;
   controls.minPolarAngle = 0.1;
   controls.maxPolarAngle = Math.PI * 0.49;
-  controls.minZoom = 0.6;
+  controls.minZoom = 0.45;
   controls.maxZoom = 3;
   scene.add(new T.HemisphereLight(0xffffff, 0xaeaeae, 1.00));
   const sunlight = new T.DirectionalLight(0xffffff, 0.55);
@@ -37,7 +38,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const roofAngle = Math.atan2(roofRise, roofRun);
   const roofSpan = Math.hypot(roofRun, roofRise);
   const wallThickness = 0.16;
-  const slabThickness = 0.17;
+  const slabThickness = 0.21;
   const slabBottom = mainY - slabThickness;
   const basementWallHeight = slabBottom - basementY;
   const vector = (coords) => new T.Vector3(...coords);
@@ -78,6 +79,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     interior: material(0xf3ebdf, { bumpMap: plaster, bumpScale: 0.008 }),
     foundation: material(0xbab5a8, { bumpMap: concrete, bumpScale: 0.021 }),
     slab: material(0xe8e7e5, { bumpMap: concrete, bumpScale: 0.012 }),
+    aggregate: material(0xb7b2aa, { bumpMap: concrete, bumpScale: 0.025 }),
+    topping: material(0xe0d5c7, { bumpMap: plaster, bumpScale: 0.012 }),
     roof: material(0x986858, { bumpMap: plaster, bumpScale: 0.019 }),
     glass: material(0x728a92, { roughness: 0.27, metalness: 0.08 }),
     frame: material(0x494945, { roughness: 0.51 }),
@@ -86,7 +89,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     metal: material(0x39464d, { metalness: 0.34, roughness: 0.36 }),
     wellGlass: material(0x9fc3ca, { transparent: true, opacity: 0.32, depthWrite: false, roughness: 0.14, metalness: 0.08 }),
     shutter: material(0x346694, { roughness: 0.46 }), shutterSlat: material(0x24496e),
-    insulation: material(0xdeae57), solar: material(0x38517b),
+    insulation: material(0xdeae57, { bumpMap: plaster, bumpScale: 0.022 }), solar: material(0x38517b),
     solarLine: material(0x6982a1), machine: material(0xe3e3e1), fan: material(0x545454),
     heated: material(0xeed8c9), cold: material(0xdadada),
     earth: material(0xa28b73, { bumpMap: soilGrain, bumpScale: 0.045 }),
@@ -136,8 +139,10 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
 
   const neighbors = group(scene);
   const terrain = group(scene);
-  const fullGrade = group(terrain);
-  const sectionGrade = group(terrain);
+  const southGrade = group(terrain);
+  const eastGrade = group(terrain);
+  const southReturn = group(terrain);
+  const eastReturn = group(terrain);
   const base = group(scene);
   const rooms = group(scene);
   const shell = group(scene);
@@ -145,6 +150,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const glazing = group(scene);
   const shutters = group(scene);
   const insulation = group(scene);
+  const floorSample = group(scene);
   const solar = group(scene);
   const heating = group(scene);
   const daylight = group(scene);
@@ -166,8 +172,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     return wedge;
   }
 
-  const site = { west: left - 4.35, east: right + 1.65, back: north - 5.8, front: south + 1.55 };
-  const access = { left: -1.11, right: 1.84, landing: north - 1.24, level: basementY + 0.024 };
+  const site = { west: left - 4.35, east: right + 1.65, back: north - 3.40, front: south + 1.55 };
+  const access = { left: -1.11, right: 1.84, landing: north - 0.78, level: basementY + 0.024, entry: -0.91 };
   const well = { center: 4.28, width: 1.60, depth: 0.70, level: -1.055 };
   const wellLeft = well.center - well.width / 2;
   const wellRight = well.center + well.width / 2;
@@ -206,24 +212,40 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   soil(terrain, wellRight, site.east, site.back, north);
   soil(terrain, wellLeft, wellRight, site.back, north - well.depth);
   soil(terrain, wellLeft, wellRight, north - well.depth, north, well.level);
-  soil(fullGrade, left, site.east, south, site.front);
-  soil(fullGrade, right, site.east, north, south);
-  soil(sectionGrade, left, split, south, site.front);
-  soil(sectionGrade, right, site.east, north, north + 0.56);
+  soil(southGrade, left, site.east, south, site.front);
+  soil(eastGrade, right, site.east, north, south);
+  soil(southReturn, left, split, south, site.front);
+  soil(eastReturn, right, site.east, north, north + 0.56);
 
   const rampShape = new T.Shape();
   rampShape.moveTo(-site.back, earthBottom);
   rampShape.lineTo(-north, earthBottom);
   rampShape.lineTo(-north, access.level);
   rampShape.lineTo(-access.landing, access.level);
-  rampShape.lineTo(-site.back, 0);
+  rampShape.lineTo(-site.back, access.entry);
   rampShape.closePath();
-  const ramp = mesh(terrain, new T.ExtrudeGeometry(rampShape, { depth: access.right - access.left, bevelEnabled: false }), colors.paving, null);
+  const ramp = mesh(terrain, new T.ExtrudeGeometry(rampShape, { depth: access.right - access.left, bevelEnabled: false }), colors.earth, null);
   ramp.position.x = access.left;
   ramp.rotation.y = Math.PI / 2;
+  function drivewaySurface(backZ, frontZ, backY, frontY) {
+    const surface = new T.BufferGeometry();
+    surface.setAttribute("position", new T.Float32BufferAttribute([
+      access.left + 0.13, backY + 0.014, backZ, access.right - 0.13, backY + 0.014, backZ,
+      access.left + 0.13, frontY + 0.014, frontZ, access.right - 0.13, frontY + 0.014, frontZ,
+    ], 3));
+    surface.setAttribute("uv", new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
+    surface.setIndex([0, 2, 1, 1, 2, 3]);
+    surface.computeVertexNormals();
+    mesh(terrain, surface, colors.paving, null);
+  }
+  drivewaySurface(site.back, access.landing, access.entry, access.level);
+  drivewaySurface(access.landing, north, access.level, access.level);
+  box(terrain, [access.right - access.left - 0.28, 0.016, 0.073],
+    [(access.left + access.right) / 2, access.level + 0.030, north - 0.20], colors.metal, null);
 
   const retainingProfile = new T.Shape();
   retainingProfile.moveTo(-site.back, 0);
+  retainingProfile.lineTo(-site.back, access.entry - 0.06);
   retainingProfile.lineTo(-access.landing, access.level - 0.06);
   retainingProfile.lineTo(-north, access.level - 0.06);
   retainingProfile.lineTo(-north, 0);
@@ -281,14 +303,10 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     line(panel, [[-0.27, 0.023, -0.49], [0.25, 0.023, -0.14]], shine);
   }
 
-  const grade = new T.LineDashedMaterial({ color: asLinear(0x686868), dashSize: 0.19, gapSize: 0.115 });
-  line(sectionGrade, [[left, 0.012, site.front + 0.02], [split + 0.03, 0.012, site.front + 0.02],
-    [split + 0.03, 0.012, south + 0.045], [right + 0.055, 0.012, south + 0.045],
-    [right + 0.055, 0.012, north + 0.56]], grade).computeLineDistances();
   const hatchPaint = new T.LineBasicMaterial({ color: asLinear(0x77716a), transparent: true, opacity: 0.44 });
   for (let height = earthBottom + 0.26; height < -0.2; height += 0.26) {
     for (let along = south + 0.10; along < site.front - 0.23; along += 0.27) {
-      line(sectionGrade, [[split + 0.004, height, along], [split + 0.004, height + 0.16, along + 0.17]], hatchPaint);
+      line(southReturn, [[split + 0.004, height, along], [split + 0.004, height + 0.16, along + 0.17]], hatchPaint);
     }
   }
 
@@ -303,8 +321,11 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const slabNorth = north - wallThickness / 2;
   const slabSouth = south + wallThickness / 2;
   function slabPanel(minX, maxX, minZ, maxZ) {
-    box(base, [maxX - minX, slabThickness, maxZ - minZ],
-      [(minX + maxX) / 2, mainY - slabThickness / 2, (minZ + maxZ) / 2], colors.slab, null);
+    const positionX = (minX + maxX) / 2;
+    const positionZ = (minZ + maxZ) / 2;
+    box(base, [maxX - minX, slabThickness - 0.03, maxZ - minZ],
+      [positionX, slabBottom + (slabThickness - 0.03) / 2, positionZ], colors.aggregate, null);
+    box(base, [maxX - minX, 0.03, maxZ - minZ], [positionX, mainY - 0.015, positionZ], colors.topping, null);
   }
   slabPanel(slabWest, stairOpening.left, slabNorth, slabSouth);
   slabPanel(stairOpening.right, slabEast, slabNorth, slabSouth);
@@ -436,55 +457,52 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const groundPartitions = [
     [[split, north], [split, south]], [[0.7, north], [0.7, -0.16]], [[3.46, north], [3.46, -0.16]],
     [[split, -0.16], [4.35, -0.16]], [[4.35, -0.65], [right, -0.65]],
-    [[4.35, -0.65], [4.35, 1.66]], [[0.40, -0.16], [0.40, 1.66]], [[-0.23, 1.66], [5.20, 1.66]], [[6.0, 1.66], [right, 1.66]],
+    [[4.35, -0.65], [4.35, 0.59]], [[4.35, 1.45], [4.35, 1.66]], [[0.40, -0.16], [0.40, 1.66]], [[-0.23, 1.66], [right, 1.66]],
     [[-0.23, 1.66], [-0.23, 2.65]], [[-0.23, 2.65], [1.40, 2.65]],
     [[1.40, 1.66], [1.40, 2.65]], [[2.34, 1.66], [2.34, south]], [[0.40, 2.65], [0.40, south]],
   ];
   groundPartitions.forEach(([start, end]) => partition(partitions, start, end, mainY, 1.34));
   partition(basementRoomLayer, [2.42, north], [2.42, 1.21], basementY, 1.22, colors.foundation);
   partition(basementRoomLayer, [2.42, -0.62], [right, -0.62], basementY, 1.22, colors.foundation);
-  partition(basementRoomLayer, [split, 1.21], [4.42, 1.21], basementY, 1.22, colors.foundation);
-  partition(basementRoomLayer, [5.18, 1.21], [right, 1.21], basementY, 1.22, colors.foundation);
+  partition(basementRoomLayer, [split, 1.21], [4.31, 1.21], basementY, 1.22, colors.foundation);
+  partition(basementRoomLayer, [4.31, -0.62], [4.31, -0.47], basementY, 1.22, colors.foundation);
+  partition(basementRoomLayer, [4.31, 0.43], [4.31, 1.62], basementY, 1.22, colors.foundation);
+  partition(basementRoomLayer, [4.31, 1.62], [right, 1.62], basementY, 1.22, colors.foundation);
   const staircase = group(rooms);
-  const flights = [
-    { x: 4.81, first: 1, start: 1.57, direction: -1 },
-    { x: 5.65, first: 9, start: 0.23, direction: 1 },
-  ];
-  const treadRun = 0.218;
+  const stepTurn = { x: 5.24, z: 0.52, east: 0.81, width: 0.98 };
+  const treadRun = (stepTurn.x - stairOpening.left) / 5;
   const stairRise = (mainY - basementY) / 15;
   const riserTop = (index) => basementY + index * stairRise;
-  const stairRail = 0.72;
-  const turnY = riserTop(8);
-  box(staircase, [1.64, 0.14, 0.67], [5.23, turnY - 0.07, -0.218], colors.foundation);
-  box(staircase, [1.64, 0.037, 0.67], [5.23, turnY + 0.010, -0.218], colors.oak);
-  for (const flight of flights) {
-    const position = (step) => flight.start + flight.direction * step * treadRun;
-    for (let step = 0; step < 7; step += 1) {
-      const top = riserTop(flight.first + step);
-      const z = position(step);
-      box(staircase, [0.795, stairRise + 0.12, treadRun], [flight.x, top - (stairRise + 0.12) / 2, z],
-        colors.foundation, null);
-      box(staircase, [0.807, 0.032, treadRun + 0.018], [flight.x, top + 0.008, z], colors.oak);
-    }
-    const inner = flight.x - flight.direction * 0.33;
-    const firstY = riserTop(flight.first);
-    const lastY = riserTop(flight.first + 6);
-    rod(staircase, [inner, firstY + stairRail, position(0)], [inner, lastY + stairRail, position(6)], 0.025, colors.metal);
-    rod(staircase, [inner, firstY - 0.24, position(0)], [inner, lastY - 0.24, position(6)], 0.038, colors.foundation);
-    for (const step of [0, 2, 4, 6]) {
-      const top = riserTop(flight.first + step);
-      rod(staircase, [inner, top, position(step)], [inner, top + stairRail, position(step)], 0.014, colors.metal);
+  for (let step = 0; step < 5; step += 1) {
+    const positionX = stairOpening.left + (step + 0.5) * treadRun;
+    for (const flight of [{ rise: step + 1, side: -1 }, { rise: 15 - step, side: 1 }]) {
+      const top = riserTop(flight.rise);
+      const positionZ = stepTurn.z + flight.side * (stepTurn.width + 0.03) / 2;
+      box(staircase, [treadRun, stairRise + 0.09, stepTurn.width - 0.12],
+        [positionX, top - (stairRise + 0.09) / 2, positionZ], colors.foundation, null);
+      box(staircase, [treadRun + 0.011, 0.028, stepTurn.width - 0.105],
+        [positionX, top - 0.014, positionZ], colors.oak);
     }
   }
-  for (const position of [[5.17, 0.08], [5.25, 0.08]]) {
-    rod(staircase, [position[0], turnY, position[1]], [position[0], turnY + stairRail, position[1]], 0.013, colors.metal);
+  for (let step = 0; step < 5; step += 1) {
+    const from = -Math.PI / 2 + step * Math.PI / 5;
+    const to = from + Math.PI / 5;
+    const wedge = new T.Shape();
+    wedge.moveTo(stepTurn.x, -stepTurn.z);
+    for (let division = 0; division <= 3; division += 1) {
+      const angle = from + (to - from) * division / 3;
+      wedge.lineTo(stepTurn.x + Math.cos(angle) * stepTurn.east, -(stepTurn.z + Math.sin(angle) * (stepTurn.width - 0.02)));
+    }
+    wedge.closePath();
+    const top = riserTop(step + 6);
+    const treadDepth = stairRise + 0.10;
+    const tread = mesh(staircase, new T.ExtrudeGeometry(wedge, { depth: treadDepth, bevelEnabled: false }), colors.foundation);
+    tread.rotation.x = -Math.PI / 2;
+    tread.position.y = top - treadDepth;
+    const finish = mesh(staircase, new T.ExtrudeGeometry(wedge, { depth: 0.028, bevelEnabled: false }), colors.oak);
+    finish.rotation.x = -Math.PI / 2;
+    finish.position.y = top - 0.027;
   }
-  rod(staircase, [5.17, turnY + stairRail, 0.08], [5.25, turnY + stairRail, 0.08], 0.020, colors.metal);
-  for (const z of [-0.48, 0.10, 0.66, 1.20, 1.56]) {
-    rod(staircase, [stairOpening.left + 0.08, mainY, z], [stairOpening.left + 0.08, mainY + 0.70, z], 0.016, colors.metal);
-  }
-  rod(staircase, [stairOpening.left + 0.08, mainY + 0.70, -0.48],
-    [stairOpening.left + 0.08, mainY + 0.70, 1.56], 0.022, colors.metal);
 
   const roofAttic = group(roof);
   box(roofAttic, [width, 0.12, depth], [0, ceiling - 0.06, 0], colors.slab);
@@ -555,10 +573,10 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   insulationBox("leisure", [0.20, 0.22, 3.37], [right - 0.18, basementY + 0.17, -2.37], "x", 0.20);
   insulationBox("basement", [0.10, 1.10, 3.42], [2.50, basementY + 0.56, -2.36], "x", 0.40);
   insulationBox("basement", [3.56, 1.10, 0.10], [4.34, basementY + 0.56, -0.70], "z", 0.40);
-  insulationBox("stairs", [0.10, 1.18, 2.31], [4.27, mainY + 0.60, 0.51], "x", 0.04);
+  insulationBox("stairs", [0.10, 1.18, 1.18], [4.27, mainY + 0.60, -0.01], "x", 0.04);
+  insulationBox("stairs", [0.10, 1.18, 0.20], [4.27, mainY + 0.60, 1.55], "x", 0.04);
   insulationBox("stairs", [1.66, 1.18, 0.10], [5.26, mainY + 0.60, -0.74], "z", 0.04);
-  insulationBox("stairs", [0.81, 1.18, 0.10], [4.785, mainY + 0.60, 1.76], "z", 0.04);
-  insulationBox("stairs", [0.15, 1.18, 0.10], [6.075, mainY + 0.60, 1.76], "z", 0.04);
+  insulationBox("stairs", [1.66, 1.18, 0.10], [5.26, mainY + 0.60, 1.76], "z", 0.04);
   insulationBox("attic", [width - 0.42, 0.40, 0.82], [0.10, ceiling - 0.18, north + 0.54], "y", 0.2025);
   const floorInsulationY = slabBottom - 0.08;
   insulationBox("floor", [split - left - 0.19, 0.16, depth], [(left + split) / 2 + 0.02, floorInsulationY, 0], "y", 0.375);
@@ -567,6 +585,14 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   insulationBox("floor", [right - stairOpening.left - 0.09, 0.16, south - stairOpening.south],
     [(right + stairOpening.left) / 2, floorInsulationY, (south + stairOpening.south) / 2], "y", 0.375);
   insulationBox("floor", [2.35 - split, 0.16, 3.46], [(2.35 + split) / 2, floorInsulationY, -2.38], "y", 0.375);
+  for (const layer of [
+    { name: "Screed", thickness: 0.03, y: 0.55, labelOffset: -13, paint: colors.topping },
+    { name: "Concrete slab", thickness: 0.18, y: 0.16, labelOffset: 0, paint: colors.aggregate },
+    { name: "EPS · 16 cm", thickness: 0.16, y: -0.26, labelOffset: 13, paint: colors.insulation },
+  ]) {
+    box(floorSample, [2.34, layer.thickness, 0.91], [-0.83, layer.y, south + 0.52], layer.paint);
+    markers.push({ label: layer.name, coords: [0.89, layer.y, south + 1.11], layer: true, offset: layer.labelOffset });
+  }
 
   const panelAngle = Math.PI * 18 / 180;
   const panelWidth = 1.0;
@@ -645,7 +671,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   pump.position.set(right + 0.68, 0.51, 2.60);
   box(heating, [0.98, 0.13, 1.35], [right + 0.68, -0.02, 2.60], colors.foundation);
   const pumpEarth = group(heating);
-  soil(pumpEarth, right + 0.16, site.east, 1.83, site.front);
+  soil(pumpEarth, right + 0.16, site.east, 1.83, south);
   box(pump, [0.64, 0.94, 1.08], [0, 0, 0], colors.machine, strongEdge);
   const fan = group(pump);
   fan.position.set(0.34, 0.01, 0);
@@ -707,7 +733,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     const tag = document.createElement("span");
     tag.className = "room-label";
     tag.textContent = marker.label;
-    if (marker.dimension) {
+    if (marker.layer) tag.dataset.level = "layer";
+    else if (marker.dimension) {
       tag.dataset.level = "dimension";
       tag.dataset.size = marker.dimension;
     }
@@ -717,10 +744,16 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   }
 
   const presets = {
-    exterior: { view: "exterior", camera: [14, 12, 20], focus: [-1.07, 0.88, -1.62], size: 16.8 },
-    cutaway: { view: "cutaway", camera: [15, 11.3, 22], focus: [-1.4, 0.85, -0.13], size: 14.6 },
-    thermal: { view: "thermal", camera: [14, 16, 17], focus: [-1.1, 0.55, -0.19], size: 14.6 },
+    exterior: { view: "exterior", camera: [14, 12, 20], focus: [-1.07, 0.88, -0.55], size: 15.6 },
+    "south-cut": { view: "south-cut", camera: [4, 9.0, 24], focus: [-0.86, 0.63, 0.16], size: 13.2 },
+    "east-cut": { view: "east-cut", camera: [25, 9.3, 5.4], focus: [0.2, 0.55, -0.28], size: 12.35 },
+    "plan-cut": { view: "plan-cut", camera: [4.5, 26, 2.4], focus: [-0.35, 0.51, 0.10], size: 13.2 },
   };
+  const cutFaces = {
+    cutaway: ["south", "east"], thermal: ["south", "east"], "south-cut": ["south"], "east-cut": ["east"],
+    "plan-cut": ["south", "east"], "floor-cut": ["south", "east"],
+  };
+  const sectionViews = new Set(Object.keys(cutFaces));
   let currentVersion = 0;
   let detailKey = null;
   let growInsulation = false;
@@ -760,9 +793,9 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   resize.observe(container);
 
   function updateVisibility() {
-    const cut = activeView === "cutaway" || activeView === "thermal";
+    const cut = sectionViews.has(activeView);
     neighbors.visible = activeView !== "south";
-    partitions.scale.y = activeView === "thermal" ? 0.32 : 1;
+    partitions.scale.y = activeView === "thermal" ? 0.32 : activeView === "plan-cut" ? 0.56 : 1;
     partitions.position.y = mainY * (1 - partitions.scale.y);
     shutters.visible = currentVersion >= 2;
     const demonstratingShutters = currentVersion === 2;
@@ -782,15 +815,18 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     growInsulation = version === 1 && (currentVersion !== 1 || detailKey !== (detail?.key || null));
     currentVersion = version;
     detailKey = detail?.key || null;
-    const destination = detail ? { ...detail, view: "cutaway" } : presets[preset] || presentation;
+    const destination = presets[preset] || (detail ? { ...detail, view: detail.section || "cutaway" } : presentation);
+    const priorCut = cutFaces[activeView] || [];
     activeView = destination.view;
     const now = performance.now();
     const moving = animate && !motionPreference.matches;
-    const cutTarget = activeView === "cutaway" || activeView === "thermal" ? 1 : 0;
+    const cutTarget = sectionViews.has(activeView) ? 1 : 0;
     const structureMoves = Math.abs(cutTarget - cutAmount) > 0.001;
     stateStart = moving ? now : now - 4000;
     featureDelay = moving ? (structureMoves ? 670 : 300) : 0;
     openingMove = { from: cutAmount, to: cutTarget, duration: moving && structureMoves ? 710 : 0 };
+    openingMove.faces = cutFaces[activeView] || priorCut;
+    controls.maxPolarAngle = activeView === "floor-cut" ? Math.PI * 0.60 : Math.PI * 0.49;
     anchor = currentWidth;
     initialDrop = shutterDrop;
     updateVisibility();
@@ -820,30 +856,38 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     }
 
     const lifted = easeInOut(clamp((cutAmount - 0.16) / 0.70));
-    const wallScale = 1 - lifted;
+    const hiddenFaces = openingMove.faces;
     for (const side of ["south", "east"]) {
+      const retract = hiddenFaces.includes(side) ? lifted : 0;
       for (const layer of [facade[side].wall, facade[side].glass, facade[side].shutter]) {
-        layer.visible = wallScale > 0.01;
-        layer.scale.y = Math.max(0.01, wallScale);
-        layer.position.y = mainY * lifted;
+        layer.visible = retract < 0.99;
+        layer.scale.y = Math.max(0.01, 1 - retract);
+        layer.position.y = mainY * retract;
       }
     }
-    for (const piece of [basementSouth, basementEast]) {
+    for (const [side, piece] of [["south", basementSouth], ["east", basementEast]]) {
+      const wallScale = hiddenFaces.includes(side) ? 1 - lifted : 1;
       piece.visible = wallScale > 0.03;
       piece.scale.y = Math.max(0.02, wallScale);
       piece.position.y = basementY + basementWallHeight * wallScale / 2;
     }
-    crawlFront.visible = wallScale > 0.03;
-    crawlFront.scale.y = Math.max(0.02, wallScale);
-    crawlFront.position.y = mainY * wallScale / 2;
+    const crawlScale = hiddenFaces.includes("south") ? 1 - lifted : 1;
+    crawlFront.visible = crawlScale > 0.03;
+    crawlFront.scale.y = Math.max(0.02, crawlScale);
+    crawlFront.position.y = mainY * crawlScale / 2;
     const revealBasement = cutAmount >= 0.51;
-    fullGrade.visible = !revealBasement;
-    sectionGrade.visible = revealBasement;
+    const southOpen = revealBasement && hiddenFaces.includes("south");
+    const eastOpen = revealBasement && hiddenFaces.includes("east");
+    southGrade.visible = !southOpen;
+    eastGrade.visible = !eastOpen;
+    southReturn.visible = southOpen;
+    eastReturn.visible = eastOpen;
     rooms.visible = cutAmount > 0.24;
     insulation.visible = currentVersion >= 1 && revealBasement && (!growInsulation || elapsed > featureDelay);
+    floorSample.visible = activeView === "floor-cut" && detailKey === "floor" && revealBasement && elapsed > featureDelay;
     solar.visible = currentVersion >= 4 && cutAmount < 0.27;
-    pumpEarth.visible = revealBasement;
-    warmZones.visible = activeView === "thermal" && revealBasement;
+    pumpEarth.visible = eastOpen;
+    warmZones.visible = currentVersion === 5 && sectionViews.has(activeView) && revealBasement;
     coldZones.visible = warmZones.visible;
   }
 
@@ -887,10 +931,10 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     const direction = Math.atan2((northPoint.x - origin.x) * frameWidth, (northPoint.y - origin.y) * frameHeight);
     northArrow.style.transform = `rotate(${direction}rad)`;
     const glazed = daylight.visible && measures.visible && camera.position.z > south + 0.45;
-    labelLayer.hidden = !labelsVisible && !glazed;
+    labelLayer.hidden = !labelsVisible && !glazed && !floorSample.visible;
     if (labelLayer.hidden) return;
     const spots = [];
-    const cut = activeView === "cutaway" || activeView === "thermal";
+    const cut = sectionViews.has(activeView);
     for (const marker of markers) {
       const point = vector(marker.coords).project(camera);
       const x = (point.x + 1) * frameWidth / 2;
@@ -898,6 +942,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
       const halfWidth = marker.tag.textContent.length * (document.documentElement.lang === "zh-Hans" ? 5.9 : 3.5) + 10;
       const overlaps = spots.some(([otherX, otherY, otherWidth]) => Math.abs(x - otherX) < halfWidth + otherWidth && Math.abs(y - otherY) < 22);
       const show = marker.dimension ? glazed && (marker.dimension === "before" || currentWidth >= 1.79)
+        : marker.layer ? floorSample.visible && camera.position.z > south
         : cut && labelsVisible && cutAmount > 0.80;
       marker.tag.hidden = !show || overlaps || x < halfWidth || x > frameWidth - halfWidth || y < 48 || y > frameHeight - 59;
       if (!marker.tag.hidden) {

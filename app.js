@@ -1,14 +1,15 @@
 "use strict";
 
 (() => {
-  const { metrics, versions, insulation } = window.re2020;
+  const { metrics, versions, insulation, constructionU } = window.re2020;
   const byId = (id) => document.getElementById(id);
   const sheet = document.querySelector(".sheet");
   const viewport = byId("viewport");
   const steps = byId("steps");
   const previous = byId("previous");
   const next = byId("next");
-  const sectionToggle = byId("section-toggle");
+  const sectionSelect = byId("section-view");
+  const constructionImpact = byId("construction-impact");
   const resetView = byId("reset-view");
   const labelsToggle = byId("labels-toggle");
   const inspector = byId("insulation-inspector");
@@ -32,7 +33,9 @@
   const viewNames = {
     exterior: "Exterior", cutaway: "Cutaway", thermal: "Thermal zones",
     south: "South façade", roof: "South roof",
+    "south-cut": "South section", "east-cut": "East section", "plan-cut": "Section from above", "floor-cut": "Floor layers",
   };
+  const sections = new Set(["cutaway", "thermal", "south-cut", "east-cut", "plan-cut", "floor-cut"]);
   let version = 0;
   let sectionOverride = null;
   let detail = null;
@@ -41,7 +44,6 @@
   function showWebGLMessage() {
     byId("webgl-message").hidden = false;
     viewport.querySelector(".orientation").hidden = true;
-    byId("grade-key").hidden = true;
     byId("view-tools").hidden = true;
   }
 
@@ -121,24 +123,38 @@
     }
   }
 
+  function showConstructionImpact() {
+    constructionImpact.hidden = !detail;
+    if (!detail) return;
+    const [before, after] = constructionU[detail.key];
+    const percent = Math.round((1 - after / before) * 100);
+    const title = document.createElement("strong");
+    title.textContent = translate(detail.label);
+    const value = document.createElement("span");
+    value.textContent = translate("U-value {before} → {after} W/(m²·K)", {
+      before: area.format(before), after: area.format(after),
+    });
+    const meaning = document.createElement("small");
+    meaning.textContent = translate("{percent}% less heat transfer per m² at the same temperature difference.", { percent });
+    constructionImpact.replaceChildren(title, value, meaning);
+  }
+
   function selectDetail(item) {
     detail = item;
-    sectionOverride = item ? true : null;
-    showInsulation();
+    sectionOverride = null;
+    sectionSelect.value = "guided";
+    renderVersion(false);
     showView(true);
   }
 
   function showView(animate) {
     const item = versions[version];
-    const preset = sectionOverride === null ? "guided" : sectionOverride
-      ? (version === 5 ? "thermal" : "cutaway") : "exterior";
+    const preset = sectionOverride || "guided";
     const active = house?.setView(item, version, preset, animate, detail) || item.view;
-    const section = active === "cutaway" || active === "thermal";
+    const section = sections.has(active);
     viewport.dataset.view = active;
-    sectionToggle.setAttribute("aria-pressed", String(section));
     labelsToggle.disabled = !section;
     house?.showLabels(section && labelsToggle.getAttribute("aria-pressed") === "true");
-    byId("grade-key").hidden = !section || !house;
     labelView();
   }
 
@@ -179,12 +195,14 @@
       state.textContent = translate(over ? "Over" : "Pass");
       row.style.setProperty("--fill", String(result / ranges[metricIndex]));
       row.style.setProperty("--limit", `${limit / ranges[metricIndex] * 100}%`);
-      delta.hidden = !focused;
-      if (focused && version > 0) {
+      delta.hidden = version === 0;
+      if (version > 0) {
         const change = (displayedTenths(result) - displayedTenths(versions[version - 1].results[metricIndex][0])) / 10;
-        delta.textContent = displayDelta(change);
+        const changeLabel = change === 0 ? format.format(0) : displayDelta(change);
+        delta.textContent = changeLabel;
+        delta.dataset.direction = change < 0 ? "down" : change > 0 ? "up" : "same";
         delta.setAttribute("aria-label", translate("Change from {version}: {delta} {unit}",
-          { version: `V${version - 1}`, delta: displayDelta(change), unit }));
+          { version: `V${version - 1}`, delta: changeLabel, unit }));
       }
     });
 
@@ -207,19 +225,26 @@
       else button.removeAttribute("aria-current");
       button.classList.toggle("is-past", step < version);
     });
-    steps.parentElement.style.setProperty("--progress", String(version / (versions.length - 1)));
+    steps.style.setProperty("--progress", String(version / (versions.length - 1)));
     previous.disabled = version === 0;
     next.disabled = version === versions.length - 1;
     if (announce) {
       byId("announcement").textContent = `${versionLabel} · ${translate(item.title)}. ${countLabel}. ${translate("Glazed bay area")}: ${articleStatus}.`;
     }
     showInsulation();
+    showConstructionImpact();
+    const deltaCaption = byId("delta-caption");
+    deltaCaption.hidden = version === 0;
+    deltaCaption.textContent = version === 1 && detail
+      ? translate("Change in V1 is for the whole insulation package.")
+      : translate("Δ vs {version}", { version: `V${version - 1}` });
   }
 
   function selectVersion(index, initial = false) {
     if (index < 0 || index >= versions.length || (index === version && !initial)) return;
     version = index;
     sectionOverride = null;
+    sectionSelect.value = "guided";
     detail = null;
     renderVersion(!initial);
     showView(!initial);
@@ -260,12 +285,8 @@
     }
   });
 
-  sectionToggle.addEventListener("click", () => {
-    if (detail) {
-      detail = null;
-      showInsulation();
-    }
-    sectionOverride = sectionToggle.getAttribute("aria-pressed") === "false";
+  sectionSelect.addEventListener("change", () => {
+    sectionOverride = sectionSelect.value === "guided" ? null : sectionSelect.value;
     showView(true);
   });
   resetView.addEventListener("click", () => selectDetail(null));
