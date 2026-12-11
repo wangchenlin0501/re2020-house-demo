@@ -21,6 +21,7 @@
   const dictionary = window.re2020Dictionary;
   const staticCopy = [...document.querySelectorAll("[data-copy]")].map((node) => [node, node.textContent]);
   const staticLabels = [...document.querySelectorAll("[data-local-label]")].map((node) => [node, node.getAttribute("aria-label")]);
+  const compactLayout = window.matchMedia("(max-width: 920px)");
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const transmissionSavings = Object.fromEntries(Object.entries(insulationSurfaces).map(([key, surfaces]) => [
     key, surfaces.reduce((total, { area, b, u: [before, after] }) => total + area * b * (before - after), 0),
@@ -192,6 +193,14 @@
       { view, version: `V${version}`, feature }));
   }
 
+  function renderChapter() {
+    const item = versions[version];
+    const summary = compactLayout.matches ? item.compact : item;
+    byId("step-title").textContent = translate(summary.title);
+    byId("step-description").textContent = translate(summary.description);
+    byId("feature-detail").textContent = translate(summary.detail);
+  }
+
   function renderVersion(announce) {
     const item = versions[version];
     const priorVersion = versions[version - 1];
@@ -201,9 +210,7 @@
     const versionLabel = `V${version}`;
     sheet.dataset.version = versionLabel;
     byId("step-version").textContent = versionLabel;
-    byId("step-title").textContent = translate(item.title);
-    byId("step-description").textContent = translate(item.description);
-    byId("feature-detail").textContent = translate(item.detail);
+    renderChapter();
     byId("result-header").textContent = translate(detail ? "Combination demo / limit" : "Result / limit");
     sheet.classList.toggle("show-insulation-breakdown", Boolean(detail));
 
@@ -345,6 +352,7 @@
     }
   });
   document.addEventListener("fullscreenchange", labelFullscreen);
+  compactLayout.addEventListener("change", renderChapter);
   languageSelect.addEventListener("change", () => setLanguage(languageSelect.value));
   languageSelect.value = "en";
   setLanguage("en");

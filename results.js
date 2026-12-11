@@ -41,6 +41,8 @@ window.re2020 = {
   versions: [
     {
       label: "Baseline", title: "Course baseline", view: "exterior",
+      compact: { title: "Baseline", description: "3 indicators over · glazing below minimum",
+        detail: "Wall EPS 8 cm · 50/40 °C radiators" },
       description: "Three indicators exceed their limits. The glazed bay area also falls short of its minimum.",
       feature: "Course baseline", detail: "8 cm wall insulation · 50/40 °C radiators",
       results: [[151.6, 73.3], [940.4, 1250], [99.3, 73.9], [99.3, 54.2], [127.3285, 157.6407], [335.5984, 515.5202]],
@@ -50,6 +52,8 @@ window.re2020 = {
     },
     {
       label: "Insulation", title: "Thicker insulation", view: "cutaway",
+      compact: { title: "Thicker insulation", description: "Bbio and Cep pass · Cep,nr still over",
+        detail: "Walls 20 · floor 16 · attic 40 · partitions 10 cm" },
       description: "Stronger insulation brings Bbio and Cep below their limits. Cep,nr still exceeds its limit.",
       feature: "Insulation layers at the heated envelope",
       detail: "20 cm wall EPS · 16 cm floor EPS · 40 cm attic mineral wool · 10 cm insulated partitions",
@@ -61,6 +65,8 @@ window.re2020 = {
     },
     {
       label: "Shutters", title: "Motorized shutters", view: "exterior",
+      compact: { title: "Roller shutters", description: "Summer discomfort falls by 175.7 °C·h",
+        detail: "PVC shutters on nine openings" },
       description: "Nine PVC shutters reduce summer discomfort by 175.7 °C·h.",
       feature: "Motorized roller shutters", detail: "Nine glazed openings",
       results: [[69, 70.9], [751.6, 1250], [62.1, 72.7], [62.1, 53.3], [77.3698, 155.1064], [422.5381, 513.9519]],
@@ -71,6 +77,8 @@ window.re2020 = {
     },
     {
       label: "Glazing", title: "Wider south glazing", view: "south",
+      compact: { title: "Wider south bay", description: "Glazed area meets Art. 23.2",
+        detail: "1.30 m → 1.80 m wide · +50 cm" },
       description: "Widening the living-room opening brings the glazed bay area above the Article 23.2 minimum.",
       feature: "South living-room opening", detail: "1.30 m → 1.80 m wide · +50 cm",
       results: [[68.4, 70.9], [752.3, 1250], [61.8, 72.7], [61.8, 53.3], [77.0574, 155.1064], [426.5779, 513.9519]],
@@ -81,6 +89,8 @@ window.re2020 = {
     },
     {
       label: "Solar PV", title: "Rooftop solar PV", view: "roof",
+      compact: { title: "Rooftop PV", description: "Cep,nr 55.3 · 2.0 above limit",
+        detail: "6.0 kWp · 32.28 m² · 18° tilt" },
       description: "Solar PV reduces Cep,nr to 55.3. That is still 2.0 kWhₚₑ/m²·yr above the limit.",
       feature: "South-facing solar array", detail: "6.0 kWp · 32.28 m² · 18° tilt",
       results: [[68.4, 70.9], [752.3, 1250], [55.3, 72.7], [55.3, 53.3], [69.3624, 155.1064], [528.7092, 596.0831]],
@@ -91,6 +101,8 @@ window.re2020 = {
     },
     {
       label: "Heating", title: "Low-temperature heating", view: "thermal",
+      compact: { title: "Low-temp heating", description: "Cep,nr 46.3 · 13.1% below limit",
+        detail: "35/30 °C floor heating · COP 4.74 (A7/W35)" },
       description: "The heat pump and underfloor heating bring Cep,nr to 46.3, 13.1% below its limit.",
       feature: "Alféa Extensa S 5 heat pump", detail: "35/30 °C underfloor heating · COP 4.74 at A7/W35",
       results: [[68.4, 70.9], [752.3, 1250], [46.3, 72.7], [46.3, 53.3], [57.1792, 155.1064], [540.142, 594.4773]],
