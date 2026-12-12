@@ -6,15 +6,18 @@
   <meta name="color-scheme" content="light">
   <meta name="description" content="An interactive V0 to V5 walkthrough of a house designed to meet RE2020.">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="styles.css?v=select-fit">
+  <link rel="stylesheet" href="styles.css?v=walkthrough2">
+  <link rel="stylesheet" href="studio.css?v=walkthrough2">
   <title>RE2020 House · Design evolution</title>
   <script defer src="libs/three.min.js"></script>
   <script defer src="libs/OrbitControls.js"></script>
   <script defer src="results.js?v=compact-story"></script>
-  <script defer src="locale.js?v=compact-story"></script>
-  <script defer src="materials.js?v=1"></script>
-  <script defer src="house.js?v=view-range"></script>
-  <script defer src="app.js?v=select-fit"></script>
+  <script defer src="locale.js?v=walkthrough2"></script>
+  <script defer src="materials.js?v=walkthrough2"></script>
+  <script defer src="workshop.js?v=walkthrough2"></script>
+  <script defer src="house.js?v=walkthrough2"></script>
+  <script defer src="studio.js?v=walkthrough2"></script>
+  <script defer src="app.js?v=walkthrough2"></script>
 </head>
 <body>
   <main class="sheet">
@@ -40,6 +43,13 @@
       <figure class="model">
         <div class="viewport" id="viewport" data-view="exterior">
           <div class="scene" id="scene" role="img" aria-label="Schematic 3D view of the house"></div>
+          <div id="loading" aria-hidden="true"><svg viewBox="0 0 160 110"><path d="M12 68V42L57 15l90 21v42l-45 21-90-31M12 42l90 24 45-30m-45 30v33M34 30l90 21m-79 26V58l14 4v19"/></svg></div>
+          <div id="reference" aria-hidden="true" hidden></div>
+          <div id="divider" hidden>
+            <input id="split" type="range" min="2" max="98" value="50" aria-label="Comparison divider" data-local-label>
+            <div class="drag-line"><span><svg viewBox="0 0 24 24"><path d="m8 7-5 5 5 5m8-10 5 5-5 5"/></svg></span></div>
+          </div>
+          <div id="layers" hidden></div>
           <div class="room-labels" id="room-labels" hidden aria-hidden="true"></div>
           <div class="scene-heading">
             <span class="view-name" id="view-name">Exterior</span>
@@ -49,6 +59,21 @@
             <span class="north-arrow" id="north-arrow"></span><span>N</span>
           </div>
           <p class="webgl-message" id="webgl-message" data-copy hidden>3D is unavailable in this browser. The six scenario results are still available.</p>
+          <div class="studio-tools" hidden>
+            <button type="button" id="assembly" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg><span data-copy>Layers</span></button>
+            <button type="button" id="sun" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg><span data-copy>Sunlight</span></button>
+            <button type="button" id="compare" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 5H3v14h6m6 0h6V5h-6M12 2v20"/></svg><span data-copy>Compare</span></button>
+          </div>
+          <div class="comparison-options" hidden>
+            <select id="baseline" aria-label="Reference version" data-local-label></select>
+            <span id="current-side"></span>
+          </div>
+          <div id="sun-tools" hidden>
+            <select id="season" aria-label="Season" data-local-label><option value="summer" data-copy>21 June</option><option value="winter" data-copy>21 December</option></select>
+            <label><span data-copy>Solar time</span> <output for="hour" id="clock">12:00</output></label>
+            <input type="range" id="hour" min="8" max="16" step="0.25" value="12" aria-label="Solar time" data-local-label>
+            <button type="button" id="blinds" aria-pressed="false" data-copy>Shutters</button>
+          </div>
           <div class="view-tools" id="view-tools" aria-label="Model controls" data-local-label>
             <select id="section-view" aria-label="Section direction" data-local-label>
               <option value="guided" data-copy>Step view</option>
@@ -73,6 +98,11 @@
         <p id="construction-impact" class="construction-impact" hidden aria-live="polite"></p>
         <div class="results-header"><span data-copy>Indicator</span><span id="result-header">Result / limit</span></div>
         <dl class="metrics" id="metrics"></dl>
+        <section id="history" hidden>
+          <div><h3 id="chart-name"></h3><button type="button" id="close-history" aria-label="Close chart" data-local-label>×</button></div>
+          <svg id="trend" viewBox="0 0 330 155" role="img"></svg>
+          <table><thead><tr><th>V</th><th data-copy>Result</th><th data-copy>Limit</th></tr></thead><tbody></tbody></table>
+        </section>
         <div class="article" id="article">
           <div><h3 data-copy>Glazed bay area</h3><small id="article-reference" data-copy>Art. 23.2 · minimum area</small></div>
           <div class="article-value"><strong id="article-value"></strong><small id="article-status"></small></div>

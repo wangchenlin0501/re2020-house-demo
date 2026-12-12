@@ -1,6 +1,6 @@
 "use strict";
 
-window.createHouse = function createHouse(container, labelLayer, northArrow, motionPreference) {
+window.createHouse = function createHouse(container, labelLayer, northArrow, motionPreference, reference = false) {
   const T = window.THREE;
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setClearColor(0x000000, 0);
@@ -22,6 +22,12 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const sunlight = new T.DirectionalLight(0xfff6e8, 0.61);
   sunlight.position.set(-5.5, 14, 8);
   sunlight.castShadow = true;
+  const shadeCeiling = new T.Mesh(new T.BoxGeometry(12.7, 0.1, 8.82),
+    new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  shadeCeiling.position.y = 3.04;
+  shadeCeiling.castShadow = true;
+  shadeCeiling.visible = false;
+  scene.add(shadeCeiling);
   const compactScreen = window.matchMedia("(max-width: 700px)").matches;
   sunlight.shadow.mapSize.setScalar(compactScreen ? 768 : 1536);
   Object.assign(sunlight.shadow.camera, { left: -12, right: 12, top: 10, bottom: -10, near: 0.5, far: 31 });
@@ -47,7 +53,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const roofAngle = Math.atan2(roofRise, roofRun);
   const roofSpan = Math.hypot(roofRun, roofRise);
   const wallThickness = 0.16;
-  const slabThickness = 0.21;
+  const slabThickness = 0.37;
   const slabBottom = mainY - slabThickness;
   const basementWallHeight = slabBottom - basementY;
   const vector = (coords) => new T.Vector3(...coords);
@@ -60,6 +66,10 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const surface = (color, texture, bumpScale, roughness = 0.9) =>
     material(color, { map: texture, bumpMap: texture, bumpScale, roughness });
   const colors = {
+    brick: surface(0xcf8e64, textures.brick, 0.05),
+    wool: surface(0xd6ac60, textures.foam, 0.065),
+    woodFloor: surface(0xe4c49c, textures.boards, 0.012, 0.62),
+    tile: surface(0xc2c8c8, textures.tile, 0.021, 0.48),
     wall: surface(0xe9dbc5, textures.stucco, 0.023),
     interior: surface(0xf1e9dd, textures.stucco, 0.012),
     foundation: surface(0xb9b5ad, textures.concrete, 0.037),
@@ -68,7 +78,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     topping: surface(0xe3d8c8, textures.stucco, 0.014),
     roof: surface(0xad715d, textures.clay, 0.054, 0.84),
     ridge: surface(0xad6e55, textures.stucco, 0.022, 0.84),
-    glass: material(0x77919a, { roughness: 0.2, metalness: 0.14 }),
+    glass: material(0x77919a, { transparent: true, opacity: 0.74, roughness: 0.15, metalness: 0.18 }),
     frame: material(0x454441, { roughness: 0.51 }),
     door: surface(0xa98262, textures.oak, 0.022, 0.63),
     oak: surface(0xcc9e6d, textures.oak, 0.018, 0.56),
@@ -85,8 +95,26 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     garageDoor: material(0x606468, { roughness: 0.55 }),
     doorGroove: material(0x3e454c),
   };
+  const horizon = document.createElement("canvas");
+  horizon.width = 256;
+  horizon.height = 128;
+  const sky = horizon.getContext("2d");
+  const gradient = sky.createLinearGradient(0, 0, 0, 128);
+  for (const [stop, tone] of [[0, "#729acb"], [0.47, "#edf6fe"], [0.51, "#9fa8af"], [1, "#373f41"]]) {
+    gradient.addColorStop(stop, tone);
+  }
+  sky.fillStyle = gradient;
+  sky.fillRect(0, 0, 256, 128);
+  const reflection = new T.CanvasTexture(horizon);
+  reflection.mapping = T.EquirectangularReflectionMapping;
+  reflection.encoding = T.sRGBEncoding;
+  for (const paint of [colors.glass, colors.solar, colors.wellGlass]) {
+    paint.envMap = reflection;
+    paint.envMapIntensity = 0.65;
+    paint.roughness = 0.18;
+  }
   const shadowCasters = new Set([colors.wall, colors.interior, colors.foundation, colors.roof,
-    colors.ridge, colors.insulation, colors.oak, colors.solar, colors.machine]);
+    colors.ridge, colors.shutter, colors.frame, colors.door, colors.insulation, colors.oak, colors.solar, colors.machine]);
   const edgeMaterial = new T.LineBasicMaterial({ color: asLinear(0x555555), transparent: true, opacity: 0.23 });
   const strongEdge = new T.LineBasicMaterial({ color: asLinear(0x5c5c5c), transparent: true, opacity: 0.48 });
   const group = (parent) => {
@@ -149,7 +177,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const glazing = group(scene);
   const shutters = group(scene);
   const insulation = group(scene);
-  const floorSample = group(scene);
+  const radiators = group(rooms);
   const solar = group(scene);
   const heating = group(scene);
   const daylight = group(scene);
@@ -182,6 +210,26 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const plotX = (site.east + site.west) / 2, plotZ = (site.front + site.back) / 2;
   box(terrain, [plotWidth + 0.10, 0.18, plotDepth + 0.10], [plotX, earthBottom - 0.09, plotZ], colors.screed, strongEdge);
 
+  function contactMaterial() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 2;
+    canvas.height = 64;
+    const context = canvas.getContext("2d");
+    const shade = context.createLinearGradient(0, 0, 0, 64);
+    shade.addColorStop(0, "transparent");
+    shade.addColorStop(0.5, "rgba(54,37,25,.32)");
+    shade.addColorStop(1, "transparent");
+    context.fillStyle = shade;
+    context.fillRect(0, 0, 2, 64);
+    return new T.MeshBasicMaterial({ map: new T.CanvasTexture(canvas), transparent: true, depthWrite: false });
+  }
+  const ambientStrip = contactMaterial();
+  function contact(parent, length, center, angle) {
+    const strip = mesh(parent, new T.PlaneGeometry(length, 0.42), ambientStrip, null);
+    strip.position.set(...center);
+    strip.rotation.order = "YXZ";
+    strip.rotation.set(-Math.PI / 2, angle, 0);
+  }
   const shadowCanvas = document.createElement("canvas");
   shadowCanvas.width = shadowCanvas.height = 128;
   const shadowContext = shadowCanvas.getContext("2d");
@@ -201,10 +249,13 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     const soilWidth = maxX - minX, soilDepth = maxZ - minZ;
     const centerX = (minX + maxX) / 2, centerZ = (minZ + maxZ) / 2;
     const cap = 0.036;
-    box(layer, [soilWidth, top - cap - earthBottom, soilDepth], [centerX, (earthBottom + top - cap) / 2, centerZ], colors.earth, null);
+    const topsoil = Math.min(0.20, (top - earthBottom) / 3);
+    box(layer, [soilWidth, top - topsoil - earthBottom, soilDepth], [centerX, (earthBottom + top - topsoil) / 2, centerZ], colors.earth, null);
+    box(layer, [soilWidth, topsoil - cap, soilDepth], [centerX, top - (topsoil + cap) / 2, centerZ], topsoilPaint, null);
     box(layer, [soilWidth, cap, soilDepth], [centerX, top - cap / 2, centerZ], colors.ground, null);
   }
 
+  const topsoilPaint = surface(0x806344, textures.soil, 0.04);
   soil(terrain, site.west, left, site.back, site.front);
   soil(terrain, left, split, north, south);
   soil(terrain, left, access.left, site.back, north);
@@ -323,11 +374,13 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const slabEast = right + wallThickness / 2;
   const slabNorth = north - wallThickness / 2;
   const slabSouth = south + wallThickness / 2;
+  const deck = [];
   function slabPanel(minX, maxX, minZ, maxZ) {
     const positionX = (minX + maxX) / 2;
     const positionZ = (minZ + maxZ) / 2;
-    box(base, [maxX - minX, slabThickness - 0.03, maxZ - minZ],
-      [positionX, slabBottom + (slabThickness - 0.03) / 2, positionZ], colors.aggregate, null);
+    const slab = box(base, [maxX - minX, 0.18, maxZ - minZ],
+      [positionX, slabBottom + 0.09, positionZ], colors.aggregate, null);
+    deck.push(slab);
     box(base, [maxX - minX, 0.03, maxZ - minZ], [positionX, mainY - 0.015, positionZ], colors.topping, null);
   }
   slabPanel(slabWest, stairOpening.left, slabNorth, slabSouth);
@@ -339,7 +392,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const crawlFront = box(base, [split - left, 0.50, 0.14], [(left + split) / 2, 0.25, south], colors.foundation);
   box(base, [0.14, 0.50, depth], [left, 0.25, 0], colors.foundation);
   const basementWallY = basementY + basementWallHeight / 2;
-  box(base, [wallThickness, basementWallHeight, depth], [split, basementWallY, 0], colors.foundation, null);
+  const cellarWest = box(base, [wallThickness, basementWallHeight, depth], [split, basementWallY, 0], colors.foundation, null);
+  const cellarLintel = box(base, [right - split, 0.1, wallThickness], [(right + split) / 2, slabBottom + 0.05, north], colors.foundation, null);
 
   const basementSouth = box(base, [right - split, basementWallHeight, wallThickness], [(right + split) / 2, basementWallY, south], colors.foundation, null);
   const basementEast = box(base, [wallThickness, basementWallHeight, depth], [right, basementWallY, 0], colors.foundation, null);
@@ -449,6 +503,12 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
           opening.bottom + opening.height / 2, 0.066, colors.frame, null);
       }
       if (opening.door) continue;
+      facadeBox(layers.glass, wall, span + 0.105, 0.044, 0.20, opening.center,
+        opening.bottom + 0.012, 0.072, colors.slab, null);
+      for (const jamb of [start + 0.012, end - 0.012]) {
+        facadeBox(layers.glass, wall, 0.024, opening.height, 0.16, jamb,
+          opening.bottom + opening.height / 2, -0.07, colors.metal, null);
+      }
 
       facadeBox(layers.shutter, wall, span + 0.12, 0.16, 0.17, opening.center, top + 0.085, 0.15, colors.shutter);
       const panel = group(layers.shutter);
@@ -470,12 +530,33 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   }
 
   for (const side of Object.keys(walls)) buildFacade(side, 1.30);
+  const corners = [];
+  const profile = new T.Shape();
+  const halfWall = wallThickness / 2;
+  const radius = 0.024;
+  profile.moveTo(0, 0);
+  profile.lineTo(halfWall, 0);
+  profile.lineTo(halfWall, halfWall - radius);
+  profile.quadraticCurveTo(halfWall, halfWall, halfWall - radius, halfWall);
+  profile.lineTo(0, halfWall);
+  profile.closePath();
+  const joint = new T.ExtrudeGeometry(profile, { depth: ceiling - mainY, bevelEnabled: false, curveSegments: 5 });
+  joint.rotateX(-Math.PI / 2);
+  for (const east of [false, true]) {
+    for (const front of [false, true]) {
+      const corner = mesh(shell, joint, colors.wall, null);
+      corner.scale.set(east ? 1 : -1, 1, front ? -1 : 1);
+      corner.position.set(east ? right : left, mainY, front ? south : north);
+      corners.push({ corner, east, front });
+    }
+  }
   const basementRoomLayer = group(rooms);
   const partitions = group(rooms);
   const partition = (layer, start, end, floor, height, paint = colors.interior) => {
     const length = Math.hypot(end[0] - start[0], end[1] - start[1]);
     const piece = box(layer, [length, height, 0.09], [(start[0] + end[0]) / 2, floor + height / 2, (start[1] + end[1]) / 2], paint);
     piece.rotation.y = -Math.atan2(end[1] - start[1], end[0] - start[0]);
+    contact(rooms, length, [piece.position.x, floor + 0.014, piece.position.z], piece.rotation.y);
     return piece;
   };
   const groundPartitions = [
@@ -545,6 +626,44 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const ridgeCap = mesh(roof, new T.CylinderGeometry(0.096, 0.096, width + 0.39, 12), colors.ridge, null);
   ridgeCap.rotation.z = Math.PI / 2;
   ridgeCap.position.set(0, ceiling + roofRise + 0.105, 0);
+  const tileShape = new T.BoxGeometry(0.333, 0.029, 0.369, 6, 1, 1);
+  const vertices = tileShape.attributes.position;
+  for (let index = 0; index < vertices.count; index++) {
+    vertices.setY(index, vertices.getY(index) + 0.018 * Math.cos(vertices.getX(index) * 18.86)
+      + vertices.getZ(index) * 0.063);
+  }
+  tileShape.computeVertexNormals();
+  const tileFinish = material(0xb8755b);
+  const tiles = new T.InstancedMesh(tileShape, tileFinish, 2 * 13 * 38);
+  const stamp = new T.Object3D();
+  let tileIndex = 0;
+  for (const side of [-1, 1]) {
+    for (let row = 0; row < 13; row++) {
+      const along = (row + 0.5) * roofSpan / 13;
+      for (let column = 0; column < 38; column++) {
+        stamp.position.set((column - 18.5) * 0.334, ceiling + roofRise - along * Math.sin(roofAngle) + 0.105,
+          side * along * Math.cos(roofAngle));
+        stamp.rotation.set(roofAngle, side === 1 ? 0 : Math.PI, 0, "YXZ");
+        stamp.updateMatrix();
+        tiles.setMatrixAt(tileIndex, stamp.matrix);
+        tiles.setColorAt(tileIndex, new T.Color().setScalar(0.89 + 0.105 * Math.sin(tileIndex * 12.31 + row * 17)));
+        tileIndex++;
+      }
+    }
+    const eave = side * (roofRun + 0.04);
+    rod(roof, [left - 0.2, ceiling - 0.04, eave], [right + 0.2, ceiling - 0.04, eave], 0.073, colors.metal);
+    for (const end of [left + 0.13, right - 0.13]) {
+      rod(roof, [end, ceiling - 0.04, eave], [end, ceiling - 0.25, eave - side * 0.12], 0.045, colors.metal);
+      rod(roof, [end, ceiling - 0.25, eave - side * 0.12], [end, 0.06, eave - side * 0.12], 0.045, colors.metal);
+    }
+  }
+  tiles.receiveShadow = true;
+  tiles.frustumCulled = false;
+  roof.add(tiles);
+  for (let index = -12; index <= 12; index++) {
+    rod(roof, [index * 0.50 - 0.26, ceiling + roofRise + 0.12, 0],
+      [index * 0.50 + 0.22, ceiling + roofRise + 0.12, 0], 0.105, colors.ridge);
+  }
   const roofPaints = new Map();
   roof.traverse((surface) => {
     if (!surface.material) return;
@@ -559,7 +678,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
 
   function insulationBox(key, sizes, center, axis, proportion) {
     const part = box(insulation, sizes, center, colors.insulation);
-    insulationParts.push({ part, key, axis, proportion });
+    insulationParts.push({ part, key, axis, proportion, center: part.position[axis] });
   }
 
   const basementEastLining = box(basementEast, [0.20, basementWallHeight, 3.37],
@@ -573,22 +692,21 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   insulationBox("stairs", [1.66, 1.18, 0.10], [5.26, mainY + 0.60, -0.74], "z", 0.04);
   insulationBox("stairs", [1.66, 1.18, 0.10], [5.26, mainY + 0.60, 1.76], "z", 0.04);
   insulationBox("attic", [width - 0.42, 0.40, 0.82], [0.10, ceiling - 0.18, north + 0.54], "y", 0.2025);
-  const floorInsulationY = slabBottom - 0.08;
+  const floorInsulationY = mainY - 0.11;
   insulationBox("floor", [split - left - 0.19, 0.16, depth], [(left + split) / 2 + 0.02, floorInsulationY, 0], "y", 0.375);
   insulationBox("floor", [stairOpening.left - split - 0.09, 0.16, south + 0.56],
     [(stairOpening.left + split) / 2, floorInsulationY, (south - 0.56) / 2], "y", 0.375);
   insulationBox("floor", [right - stairOpening.left - 0.09, 0.16, south - stairOpening.south],
     [(right + stairOpening.left) / 2, floorInsulationY, (south + stairOpening.south) / 2], "y", 0.375);
   insulationBox("floor", [2.35 - split, 0.16, 3.46], [(2.35 + split) / 2, floorInsulationY, -2.38], "y", 0.375);
-  for (const layer of [
-    { name: "Screed", thickness: 0.03, y: 0.55, labelOffset: -13, paint: colors.topping },
-    { name: "Concrete slab", thickness: 0.18, y: 0.16, labelOffset: 0, paint: colors.aggregate },
-    { name: "EPS · 16 cm", thickness: 0.16, y: -0.26, labelOffset: 13, paint: colors.insulation },
-  ]) {
-    box(floorSample, [2.34, layer.thickness, 0.91], [-0.83, layer.y, south + 0.52], layer.paint);
-    markers.push({ label: layer.name, coords: [0.89, layer.y, south + 1.11], layer: true, offset: layer.labelOffset });
+  const infill = box(base, [right - 2.35, 0.16, 3.61], [(right + 2.35) / 2, floorInsulationY, north + 1.805], colors.aggregate, null);
+  const fascia = [];
+  for (const edge of [-1, 1]) {
+    fascia.push(box(base, [slabEast - slabWest, 0.16, 0.08],
+      [0, floorInsulationY, edge * (south + 0.04)], colors.aggregate, null));
+    fascia.push(box(base, [0.08, 0.16, depth],
+      [edge * (right + 0.04), floorInsulationY, 0], colors.aggregate, null));
   }
-
   const panelAngle = Math.PI * 18 / 180;
   const panelWidth = 1.0;
   const panelLength = 32.28 / 18;
@@ -596,8 +714,12 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     for (let column = 0; column < 9; column += 1) {
       const positionZ = 1.05 + row * 1.79;
       const panel = box(solar, [panelWidth, 0.055, panelLength], [(column - 4) * 1.05,
-        ceiling + roofRise - Math.tan(roofAngle) * positionZ + 0.17, positionZ], colors.solar, strongEdge);
+        ceiling + roofRise - Math.tan(roofAngle) * positionZ + 0.21, positionZ], colors.solar, strongEdge);
       panel.rotation.x = panelAngle;
+      panel.userData.rest = panel.position.y;
+      for (const edge of [-0.49, 0.49]) {
+        box(panel, [0.015, 0.01, panelLength], [edge, 0.03, 0], colors.machine, null);
+      }
       for (const divider of [-0.61, -0.31, 0, 0.31, 0.61]) {
         box(panel, [0.97, 0.006, 0.012], [0, 0.029, divider], colors.solarLine, null);
       }
@@ -635,6 +757,18 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     box(warm ? warmZones : coldZones, [maxX - minX - 0.06, 0.026, maxZ - minZ - 0.06], center,
       warm ? colors.heated : colors.cold, null);
     if (!warm) return;
+    if (height === mainY) {
+      const finish = ["WC", "Bathroom", "Kitchen"].includes(name) ? colors.tile : colors.woodFloor;
+      box(rooms, [maxX - minX, 0.01, maxZ - minZ], [center[0], height + 0.005, center[2]], finish, null);
+    }
+    if (name.startsWith("Bedroom") || name === "Living room" || name === "Leisure room") {
+      const radiator = group(radiators);
+      radiator.position.set(center[0], height + 0.09, minZ + 0.24);
+      box(radiator, [0.92, 0.49, 0.09], [0, 0.245, 0], colors.machine);
+      for (let rib = -6; rib <= 6; rib++) {
+        box(radiator, [0.054, 0.46, 0.025], [rib * 0.068, 0.245, 0.05], colors.slab, null);
+      }
+    }
     const innerMinX = minX + 0.24, innerMaxX = maxX - 0.24;
     const innerMinZ = minZ + 0.25, innerMaxZ = maxZ - 0.25;
     const rows = Math.max(2, Math.floor((innerMaxZ - innerMinZ) / 0.34));
@@ -683,6 +817,13 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   mesh(fan, new T.CircleGeometry(0.07, 18), colors.fan, null).position.z = 0.02;
   line(heating, [[right + 0.54, 0.30, 2.22], [right + 0.42, 0.30, 2.22],
     [right + 0.42, mainY + 0.04, 2.22], [right - 0.1, mainY + 0.04, 2.22]], new T.LineBasicMaterial({ color: asLinear(0xa64a35) }));
+
+  for (let index = 1; index <= 6; index++) {
+    mesh(fan, new T.TorusGeometry(0.05 * index, 0.005, 4, 36), colors.metal, null).position.z = 0.034;
+  }
+  for (const offset of [-0.13, 0.13]) {
+    rod(pump, [-0.32, offset, -0.32], [-0.61, offset, -0.32], 0.035, colors.metal);
+  }
 
   const rayMaterial = new T.MeshBasicMaterial({ color: 0xe7a344, transparent: true, opacity: 0.22, depthWrite: false, side: T.DoubleSide });
   const rayPoints = new Float32Array([-5.08, mainY + 1.64, south + 0.1, -3.42, mainY + 1.64, south + 0.1,
@@ -739,13 +880,14 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   }
 
   const presets = {
+    sunlight: { view: "sunlight", camera: [-0.8, 26, 3.6], focus: [-0.55, 1, 0.72], size: 13.45 },
     exterior: { view: "exterior", camera: [14, 12, 20], focus: [-1.07, 0.88, -0.55], size: 15.6 },
     "south-cut": { view: "south-cut", camera: [-4.5, 9.0, 24], focus: [-0.86, 0.63, 0.16], size: 13.2 },
     "east-cut": { view: "east-cut", camera: [25, 9.3, -4.5], focus: [0.2, 0.55, -0.28], size: 12.35 },
     "plan-cut": { view: "plan-cut", camera: [4.5, 26, 2.4], focus: [-0.35, 0.51, 0.10], size: 13.2 },
   };
   const cutFaces = {
-    cutaway: ["south", "east"], thermal: ["south", "east"], "south-cut": ["south"], "east-cut": ["east"],
+    sunlight: [], cutaway: ["south", "east"], thermal: ["south", "east"], "south-cut": ["south"], "east-cut": ["east"],
     "plan-cut": ["south", "east"], "floor-cut": ["south", "east"],
   };
   const sectionViews = new Set(Object.keys(cutFaces));
@@ -754,8 +896,29 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   let currentVersion = 0;
   let detailKey = null;
   let selectedInsulation = new Set();
-  let growAllInsulation = false;
-  let growingInsulationKey = null;
+  const amounts = Object.fromEntries(window.re2020.insulation.map(item => [item.key, 0]));
+  let initialAmounts = { ...amounts };
+  let pvProgress = 0;
+  let heatProgress = 0;
+  let priorPV = 0;
+  let priorHeat = 0;
+  let sunStudy;
+  let highlightIndex = -1;
+  let peer;
+  let workshop;
+  let workshopKey;
+  let localize = text => text;
+  let first = true;
+  let intro = false;
+  let previousVersion = 0;
+  let highQuality = false;
+  let fineTextures;
+  const surfaceMaps = [...Object.values(colors), ...roofPaints.values()].flatMap(paint => {
+    const key = ["stucco", "concrete"].find(name => paint.map === textures[name]);
+    return key ? [{ key, paint }] : [];
+  });
+  let sharedCamera;
+  controls.enabled = !reference;
   let activeView = "exterior";
   let currentWidth = 1.30;
   let frameWidth = 1;
@@ -799,11 +962,37 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     neighbors.visible = activeView !== "south";
     partitions.scale.y = activeView === "thermal" ? 0.32 : activeView === "plan-cut" ? 0.56 : 1;
     partitions.position.y = mainY * (1 - partitions.scale.y);
-    shutters.visible = currentVersion >= 2;
+    shadeCeiling.visible = activeView === "sunlight";
+    colors.glass.opacity = shadeCeiling.visible ? 0.28 : 0.74;
     const demonstratingShutters = currentVersion === 2;
     colors.shutter.color.copy(asLinear(demonstratingShutters ? 0x1e6cc5 : 0x346694));
     colors.shutterSlat.color.copy(asLinear(demonstratingShutters ? 0x104580 : 0x24496e));
-    daylight.visible = currentVersion === 3 && !cut;
+    daylight.visible = currentVersion === 3 && !cut && !reference;
+    setSun(activeView === "sunlight" ? sunStudy : null);
+  }
+
+  function setSun(options) {
+    if (!options) {
+      sunlight.position.set(-5.5, 14, 8);
+      sunlight.intensity = 0.61;
+      sunlight.color.setHex(0xfff6e8);
+    } else {
+      sunStudy = options;
+      const radians = Math.PI / 180;
+      const latitude = 48.8556 * radians;
+      const declination = (options.summer ? 23.44 : -23.44) * radians;
+      const angle = (options.hour - 12) * 15 * radians;
+      const meridian = Math.cos(declination) * Math.cos(angle);
+      sunlight.position.set(
+        -Math.cos(declination) * Math.sin(angle),
+        Math.sin(latitude) * Math.sin(declination) + Math.cos(latitude) * meridian,
+        Math.sin(latitude) * meridian - Math.cos(latitude) * Math.sin(declination)
+      ).multiplyScalar(15);
+      sunlight.intensity = sunlight.position.y > 0 ? 1.65 : 0;
+      sunlight.color.setHex(options.summer ? 0xfff4da : 0xffdbac);
+    }
+    shadowState = undefined;
+    schedule();
   }
 
   const clamp = (value) => Math.min(1, Math.max(0, value));
@@ -825,15 +1014,19 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
 
   function setView(presentation, version, preset, animate, detail, selectedKeys) {
     const nextDetailKey = detail?.key || null;
-    growAllInsulation = version === 1 && currentVersion !== 1;
-    growingInsulationKey = version === 1 && !selectedInsulation.has(nextDetailKey) ? nextDetailKey : null;
+    previousVersion = currentVersion;
+    initialAmounts = { ...amounts };
+    priorHeat = heatProgress;
+    priorPV = pvProgress;
+    intro = first && !version && !reference && !motionPreference.matches;
+    first = false;
     selectedInsulation = new Set(selectedKeys);
     currentVersion = version;
     detailKey = nextDetailKey;
     const destination = presets[preset] || (detail ? { ...detail, view: detail.section || "cutaway" } : presentation);
     activeView = destination.view;
     const now = performance.now();
-    const moving = animate && !motionPreference.matches;
+    const moving = (intro || animate) && !motionPreference.matches;
     const cutTarget = sectionViews.has(activeView) ? 1 : 0;
     const targetFaces = cutFaces[activeView] || [];
     const faceTargets = Object.fromEntries(sectionSides.map((side) => [side, targetFaces.includes(side) ? 1 : 0]));
@@ -851,11 +1044,17 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     const from = new T.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
     const to = new T.Spherical().setFromVector3(vector(destination.camera).sub(destinationFocus));
     to.theta = from.theta + Math.atan2(Math.sin(to.theta - from.theta), Math.cos(to.theta - from.theta));
+    if (intro) {
+      from.copy(to);
+      from.theta -= 0.24;
+      controls.target.copy(destinationFocus);
+      viewSize = destination.size;
+    }
     const cameraDelay = moving && cutTarget > cutAmount + 0.001 ? 155 : 0;
     cameraMove = {
       start: now + cameraDelay, duration: moving ? 670 : 0, from, to,
       fromFocus: controls.target.clone(), toFocus: destinationFocus,
-      fromSize: viewSize, toSize: destination.size, fromZoom: camera.zoom,
+      fromSize: viewSize, toSize: destination.size, fromZoom: camera.zoom, toZoom: 1,
     };
     schedule();
     return activeView;
@@ -897,10 +1096,14 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
       }
     }
     for (const [side, piece] of [["south", basementSouth], ["east", basementEast]]) {
-      const wallScale = 1 - retractFace(faceCut[side]);
+      const wallScale = (1 - retractFace(faceCut[side])) * (1 + piece.userData.lift / basementWallHeight);
       piece.visible = wallScale > 0.03;
       piece.scale.y = Math.max(0.02, wallScale);
       piece.position.y = basementY + basementWallHeight * wallScale / 2;
+    }
+    for (const { corner, east, front } of corners) {
+      const removed = Math.max(east ? faceCut.east : 0, front ? faceCut.south : 0);
+      corner.scale.y = 1 - 0.92 * retractFace(removed);
     }
     const crawlScale = 1 - retractFace(faceCut.south);
     crawlFront.visible = crawlScale > 0.03;
@@ -909,29 +1112,35 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     const revealBasement = cutAmount >= 0.51;
     const southOpen = faceCut.south >= 0.51;
     const eastOpen = faceCut.east >= 0.51;
+    fascia[2].visible = !southOpen;
+    fascia[3].visible = !eastOpen;
     southGrade.visible = !southOpen;
     eastGrade.visible = !eastOpen;
     southReturn.visible = southOpen;
     eastReturn.visible = eastOpen;
     rooms.visible = cutAmount > 0.24;
-    insulation.visible = currentVersion >= 1 && revealBasement && (!growAllInsulation || elapsed > featureDelay);
-    basementEastLining.visible = insulation.visible;
-    floorSample.visible = activeView === "floor-cut" && detailKey === "floor" && revealBasement && elapsed > featureDelay;
-    solar.visible = currentVersion >= 4 && cutAmount < 0.27;
+    insulation.visible = revealBasement;
+    basementEastLining.visible = revealBasement;
+    shutters.visible = currentVersion >= 2 || shutterDrop > 0.025;
+    solar.visible = pvProgress > 0 && cutAmount < 0.48;
     pumpEarth.visible = eastOpen;
-    heating.visible = currentVersion >= 5 && (activeView !== "thermal" || cutAmount > 0.65);
-    warmZones.visible = currentVersion === 5 && sectionViews.has(activeView) && revealBasement;
+    heating.visible = heatProgress > 0;
+    radiators.visible = heatProgress < 0.45;
+    for (const heater of radiators.children) heater.scale.y = Math.max(0.001, 1 - heatProgress / 0.45);
+    warmZones.visible = heatProgress > 0.15 && revealBasement;
     coldZones.visible = warmZones.visible;
   }
 
   function updateInsulationParts(parts, stage) {
     for (const { part, key, axis, proportion, wallFace, growth } of parts) {
-      const highlighted = currentVersion === 1 && (!selectedInsulation.size || selectedInsulation.has(key));
-      const growing = highlighted && (growAllInsulation || growingInsulationKey === key);
-      const thickness = growing ? T.MathUtils.lerp(proportion, 1, stage) : 1;
+      const amount = amounts[key];
+      const highlighted = (currentVersion === 1 || previousVersion === 1 && stage < 1) && amount > 0;
+      const thickness = T.MathUtils.lerp(key === "stairs" ? 0 : proportion, 1, amount);
       part.material = highlighted ? colors.insulation : colors.foundation;
-      part.scale[axis] = thickness;
+      part.scale[axis] = Math.max(0.0001, thickness);
       if (wallFace !== undefined) part.position[axis] = wallFace + growth * thickness;
+      if (key === "floor") part.position.y = mainY - 0.03 - 0.08 * thickness;
+      if (key === "stairs") part.visible = thickness > 0.001;
     }
   }
 
@@ -939,31 +1148,77 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     const featureTime = Math.max(0, elapsed - featureDelay);
     const stage = easeOut(clamp(featureTime / 760));
     const targetWidth = currentVersion >= 3 ? 1.80 : 1.30;
-    const widthNow = currentVersion === 3 ? anchor + (targetWidth - anchor) * stage : targetWidth;
+    const reverse = currentVersion < previousVersion;
+    const advance = reverse ? easeInOut(clamp(elapsed / 520)) : stage;
+    const widthNow = T.MathUtils.lerp(anchor, targetWidth, advance);
+    for (const key of Object.keys(amounts)) {
+      const included = currentVersion > 1 || currentVersion === 1 && (!selectedInsulation.size || selectedInsulation.has(key));
+      amounts[key] = T.MathUtils.lerp(initialAmounts[key], Number(included), advance);
+    }
+    const floorDepth = T.MathUtils.lerp(0.06, 0.16, amounts.floor);
+    for (const slab of deck) slab.position.y = mainY - 0.12 - floorDepth;
+    const slabLift = 0.16 - floorDepth;
+    cellarWest.scale.y = 1 + slabLift / basementWallHeight;
+    cellarWest.position.y = basementWallY + slabLift / 2;
+    cellarLintel.visible = slabLift > 0.001;
+    cellarLintel.scale.y = slabLift / 0.10;
+    cellarLintel.position.y = slabBottom + slabLift / 2;
+    for (const strip of [...fascia, infill]) {
+      strip.scale.y = floorDepth / 0.16;
+      strip.position.y = mainY - 0.03 - floorDepth / 2;
+    }
+    for (const side of [basementSouth, basementEast]) side.userData.lift = slabLift;
     if (Math.abs(widthNow - currentWidth) > 0.007 || (stage === 1 && widthNow !== currentWidth)) {
       currentWidth = widthNow;
       buildFacade("south", currentWidth);
     }
     shutterPanels.length = 0;
     for (const layer of Object.values(facade)) shutterPanels.push(...layer.panels);
-    const targetDrop = currentVersion === 2 ? 0.86 : currentVersion >= 3 ? 0.12 : 0.02;
-    shutterDrop = initialDrop + (targetDrop - initialDrop) * stage;
-    shutterPanels.forEach((panel) => { panel.scale.y = shutterDrop; });
+    const study = activeView === "sunlight" && sunStudy;
+    const targetDrop = study ? sunStudy.closed ? 0.99 : 0.02 :
+      currentVersion === 2 ? 0.86 : currentVersion >= 3 ? 0.12 : 0.02;
+    shutterDrop = study ? targetDrop : T.MathUtils.lerp(initialDrop, targetDrop, advance);
+    shutterPanels.forEach((panel, index) => {
+      const order = reverse ? shutterPanels.length - index - 1 : index;
+      const delay = order * (reverse ? 29 : 53);
+      const time = reverse ? elapsed : featureTime;
+      const drop = easeInOut(clamp((time - delay) / (reverse ? 420 : 630)));
+      panel.scale.y = study ? targetDrop : T.MathUtils.lerp(initialDrop, targetDrop, drop);
+      if (currentVersion < 2 && panel.scale.y > 0.025) shutters.visible = true;
+    });
+    colors.glass.color.copy(asLinear(0x87a5b4)).lerp(asLinear(0x354752), shutterDrop);
+    shadow.material.opacity = intro ? stage : 1;
     updateInsulationParts(insulationParts, stage);
     for (const { thermalParts } of Object.values(facade)) updateInsulationParts(thermalParts, stage);
-    solar.position.y = currentVersion === 4 ? (1 - stage) * 1.0 : 0;
+    const installation = reverse ? clamp(elapsed / 560) : clamp(featureTime / 1100);
+    pvProgress = T.MathUtils.lerp(priorPV, Number(currentVersion >= 4), installation);
+    solar.children.forEach((panel, index) => {
+      if (panel === solarFlow) return;
+      const placed = easeOut(clamp(pvProgress * 3 - index * 2 / 17));
+      panel.visible = placed > 0.01;
+      panel.position.y = panel.userData.rest + (1 - placed) * 0.94;
+      panel.scale.setScalar(0.52 + 0.48 * placed);
+    });
+    heatProgress = T.MathUtils.lerp(priorHeat, Number(currentVersion >= 5),
+      reverse ? clamp(elapsed / 530) : clamp(featureTime / 1490));
+    for (const pipe of heating.children) {
+      if (pipe.material !== loopPaint) continue;
+      const count = pipe.geometry.index.count;
+      pipe.geometry.setDrawRange(0, 3 * Math.floor(count * clamp((heatProgress - 0.16) / 0.84) / 3));
+    }
+    pump.scale.setScalar(easeOut(clamp(heatProgress * 3)));
     solarFlow.visible = currentVersion === 4 && featureTime > 620 && featureTime < 2100 && !motionPreference.matches;
     if (solarFlow.visible) {
       const positionZ = 0.22 + ((featureTime - 620) / 1480) * 3.46;
-      solarFlow.position.set(0, ceiling + roofRise - Math.tan(roofAngle) * positionZ + 0.214, positionZ);
+      solarFlow.position.set(0, ceiling + roofRise - Math.tan(roofAngle) * positionZ + 0.253, positionZ);
       sunGlint.opacity = 0.45 * Math.sin(Math.PI * (featureTime - 620) / 1480);
     }
     highlightOpening.scale.x = currentWidth / 1.8;
     currentMeasure.scale.x = currentWidth / 1.8;
-    measures.visible = stage > 0.64;
+    measures.visible = stage > 0.02;
     rayMaterial.opacity = 0.26 * stage;
     blades.rotation.z = -Math.min(featureTime, 2000) * 0.008;
-    loopPaint.color.copy(heatIdle).lerp(heatGlow, Math.sin(Math.PI * stage) * 0.88);
+    loopPaint.color.copy(heatIdle).lerp(heatGlow, highlightIndex >= 2 ? 1 : Math.sin(Math.PI * stage) * 0.88);
   }
 
   function updateLabels() {
@@ -972,7 +1227,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     const direction = Math.atan2((northPoint.x - origin.x) * frameWidth, (northPoint.y - origin.y) * frameHeight);
     northArrow.style.transform = `rotate(${direction}rad)`;
     const glazed = daylight.visible && measures.visible && camera.position.z > south + 0.45;
-    labelLayer.hidden = !labelsVisible && !glazed && !floorSample.visible;
+    labelLayer.hidden = !labelsVisible && !glazed;
     if (labelLayer.hidden) return;
     const spots = [];
     const cut = sectionViews.has(activeView);
@@ -982,8 +1237,12 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
       const y = (1 - point.y) * frameHeight / 2 + (marker.offset || 0);
       const halfWidth = marker.tag.textContent.length * (document.documentElement.lang === "zh-Hans" ? 5.9 : 3.5) + 10;
       const overlaps = spots.some(([otherX, otherY, otherWidth]) => Math.abs(x - otherX) < halfWidth + otherWidth && Math.abs(y - otherY) < 22);
-      const show = marker.dimension ? glazed && (marker.dimension === "before" || currentWidth >= 1.79)
-        : marker.layer ? floorSample.visible && camera.position.z > south
+      if (marker.dimension === "after") {
+        const widthLabel = currentWidth.toFixed(2).replace(".", document.documentElement.lang === "fr" ? "," : ".");
+        const label = "V3 · " + widthLabel + " m";
+        if (marker.tag.textContent !== label) marker.tag.textContent = label;
+      }
+      const show = marker.dimension ? glazed
         : cut && labelsVisible && cutAmount > 0.80;
       marker.tag.hidden = !show || overlaps || x < halfWidth || x > frameWidth - halfWidth || y < 48 || y > frameHeight - 59;
       if (!marker.tag.hidden) {
@@ -996,6 +1255,10 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
 
   function render(now) {
     frameRequest = 0;
+    if (workshopKey) {
+      if (workshop.draw(renderer, frameWidth, frameHeight, now, motionPreference.matches)) schedule();
+      return;
+    }
     if (cameraMove) {
       const progress = cameraMove.duration === 0 || motionPreference.matches ? 1 : clamp((now - cameraMove.start) / cameraMove.duration);
       const eased = easeInOut(progress);
@@ -1008,7 +1271,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
         T.MathUtils.lerp(from.theta, to.theta, eased),
       )).add(controls.target);
       viewSize = cameraMove.fromSize + (cameraMove.toSize - cameraMove.fromSize) * eased;
-      camera.zoom = cameraMove.fromZoom + (1 - cameraMove.fromZoom) * eased;
+      camera.zoom = cameraMove.fromZoom + (cameraMove.toZoom - cameraMove.fromZoom) * eased;
       updateProjection();
       if (progress === 1) cameraMove = null;
     }
@@ -1017,7 +1280,20 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     updateOpening(elapsed);
     controls.update();
     camera.updateMatrixWorld();
-    updateLabels();
+    if (!reference) updateLabels();
+    const zoomed = camera.zoom > 1.32 && !compactScreen;
+    if (!reference && zoomed !== highQuality) {
+      highQuality = zoomed;
+      if (zoomed && !fineTextures) fineTextures = textures.closeUp();
+      for (const { key, paint } of surfaceMaps) {
+        paint.map = paint.bumpMap = (zoomed ? fineTextures : textures)[key];
+      }
+      renderer.setPixelRatio(Math.min(zoomed ? 2.5 : 2, window.devicePixelRatio * (zoomed ? 1.45 : 1)));
+      sunlight.shadow.mapSize.setScalar(zoomed ? 2048 : 1536);
+      sunlight.shadow.map?.dispose();
+      sunlight.shadow.map = null;
+      shadowState = undefined;
+    }
     const settledAt = stateStart + featureDelay + 2150;
     if (shadowState !== stateStart || (!motionPreference.matches && lastShadowFrame < settledAt
       && (now >= settledAt || now - lastShadowFrame >= (compactScreen ? 70 : 36)))) {
@@ -1025,9 +1301,10 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
       lastShadowFrame = now;
       shadowState = stateStart;
     }
-    renderer.render(scene, camera);
-    if (cameraMove || elapsed < featureDelay + 2150
-      || (!motionPreference.matches && lastShadowFrame < settledAt)) schedule();
+    renderer.render(scene, sharedCamera || camera);
+    if (peer) peer.sync(camera);
+    if (!reference && (cameraMove || elapsed < featureDelay + 2150
+      || (!motionPreference.matches && lastShadowFrame < settledAt))) schedule();
   }
 
   function schedule() {
@@ -1041,9 +1318,75 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     schedule();
   });
 
+  const raycaster = new T.Raycaster();
+  renderer.domElement.addEventListener("dblclick", event => {
+    if (reference || workshopKey) return;
+    const bounds = renderer.domElement.getBoundingClientRect();
+    raycaster.setFromCamera(new T.Vector2(
+      2 * (event.clientX - bounds.left) / bounds.width - 1,
+      1 - 2 * (event.clientY - bounds.top) / bounds.height
+    ), camera);
+    const targets = [];
+    scene.traverseVisible(piece => {
+      if (piece.isMesh && piece !== shadow && piece !== shadeCeiling && piece.material.opacity > 0.5) targets.push(piece);
+    });
+    const hit = raycaster.intersectObjects(targets)[0];
+    if (!hit) return;
+    settleControls();
+    const from = new T.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+    cameraMove = {
+      start: performance.now(), duration: 490, from, to: from.clone(),
+      fromFocus: controls.target.clone(), toFocus: hit.point, fromSize: viewSize, toSize: viewSize,
+      fromZoom: camera.zoom, toZoom: Math.min(controls.maxZoom, camera.zoom * 1.8),
+    };
+    schedule();
+  });
+
   return {
     setView,
+    setSun,
+    compare(other) {
+      peer = other;
+      daylight.visible = !peer && currentVersion === 3 && !sectionViews.has(activeView);
+      schedule();
+    },
+    sync(source) {
+      sharedCamera = source;
+      if (cameraMove) render(performance.now());
+      else renderer.render(scene, source);
+    },
+    layers(key) {
+      workshopKey = key;
+      controls.enabled = !key && !reference;
+      if (key && !workshop) workshop = window.createWorkshop(T, colors, document.getElementById("layers"));
+      workshop?.show(key, localize, !motionPreference.matches);
+      if (key) labelLayer.hidden = true;
+      shadowState = undefined;
+      schedule();
+    },
+    highlight(index) {
+      highlightIndex = index;
+      const systems = [colors.solar, colors.machine, colors.fan];
+      const focus = [
+        [colors.wall, colors.insulation, colors.glass, colors.roof],
+        [colors.glass, colors.shutter, colors.shutterSlat],
+        systems, systems, systems,
+        [[], [colors.insulation], [colors.shutter], [colors.glass], [colors.solar], [colors.machine]][currentVersion],
+      ][highlightIndex] || [];
+      for (const paint of Object.values(colors)) {
+        const strength = focus.includes(paint) ? 0.42 : 0;
+        paint.emissive.setHex(0xffb64a);
+        paint.emissiveIntensity = strength;
+        if (roofPaints.has(paint)) {
+          roofPaints.get(paint).emissive.copy(paint.emissive);
+          roofPaints.get(paint).emissiveIntensity = strength;
+        }
+      }
+      schedule();
+    },
     localize(translate) {
+      localize = translate;
+      if (workshopKey) workshop.show(workshopKey, translate, false);
       for (const marker of markers) marker.tag.textContent = translate(marker.label);
       schedule();
     },

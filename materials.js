@@ -50,13 +50,28 @@ window.createHouseTextures = function createHouseTextures(T, anisotropy) {
     return texture;
   }
 
+  const plasterFinish = size => surface(83, [2.4, 2.4], (_u, _v, cloud, grain, grit, fleck) =>
+    [236 + 14 * cloud + 12 * grain + 10 * grit + 9 * fleck, 2, -3], size);
+  const concreteFinish = size => surface(71, [2.2, 2.2], (_u, _v, cloud, grain, grit, fleck) =>
+    [228 + 22 * cloud + 15 * grain + 13 * grit + (fleck < -0.46 ? -24 : 9 * fleck), 2, -1], size);
+  const boards = surface(48, [2.4, 2.4], (along, across, cloud, grain, grit, fleck, cells) => {
+    const row = Math.floor(across * 12);
+    const seam = (along * 2 + row * 0.41) % 1;
+    const ring = Math.sin(across * 620 + cloud * 8 + grain * 2);
+    return [seam < 0.009 || across * 12 % 1 < 0.035 ? 161 :
+      221 + 24 * cells[row] + 8 * ring + 13 * grit + 9 * fleck, 8, -9];
+  }, 512);
+  const tile = surface(40, [1.2, 1.2], (along, across, cloud, grain, grit) =>
+    [Math.min(along * 3 % 1, across * 3 % 1) < 0.019 ? 165 : 228 + 15 * cloud + 9 * grain + 6 * grit]);
+  const brick = surface(52, [1.6, 1.2], (along, across, cloud, grain, grit) =>
+    [(along * 4 + Math.floor(across * 6) / 2) % 1 < 0.03 || across * 6 % 1 < 0.06
+      ? 244 : 189 + 23 * grain + 19 * grit + 12 * cloud, 16, -12]);
   return {
-    stucco: surface(83, [2.4, 2.4], (_u, _v, cloud, grain, grit, fleck) =>
-      [236 + 14 * cloud + 12 * grain + 10 * grit + 9 * fleck, 2, -3]),
-    concrete: surface(71, [2.2, 2.2], (_u, _v, cloud, grain, grit, fleck) =>
-      [228 + 22 * cloud + 15 * grain + 13 * grit + (fleck < -0.46 ? -24 : 9 * fleck), 2, -1]),
+    boards, tile, brick,
+    stucco: plasterFinish(256), concrete: concreteFinish(256),
+    closeUp: () => ({ stucco: plasterFinish(512), concrete: concreteFinish(512) }),
     soil: surface(39, [3, 1.65], (_u, v, cloud, grain, grit, fleck) =>
-      [216 + 20 * cloud + 22 * grain + 19 * grit + 16 * fleck
+      [213 + 18 * cloud + 21 * grain + 19 * grit + 16 * fleck + 9 * Math.sin(19 * v + cloud + grain * 0.2)
         + (grit > 0.29 ? 15 : 0) + 2.5 * Math.sin((v * 7 + cloud * 0.55) * Math.PI * 2), 5, -7]),
     grass: surface(53, [3.8, 3.8], (_u, _v, cloud, grain, grit, fleck) =>
       [207 + 31 * cloud + 26 * grain + 30 * grit + 22 * fleck, -10 + 16 * cloud, -18]),

@@ -41,11 +41,11 @@
     return values ? localized.replace(/\{(\w+)\}/g, (_, key) => values[key]) : localized;
   }
   const viewNames = {
-    exterior: "Exterior", cutaway: "Cutaway", thermal: "Thermal zones",
+    sunlight: "Paris · Sunlight", exterior: "Exterior", cutaway: "Cutaway", thermal: "Thermal zones",
     south: "South façade", roof: "South roof",
     "south-cut": "South section", "east-cut": "East section", "plan-cut": "Section from above", "floor-cut": "Floor layers",
   };
-  const sections = new Set(["cutaway", "thermal", "south-cut", "east-cut", "plan-cut", "floor-cut"]);
+  const sections = new Set(["sunlight", "cutaway", "thermal", "south-cut", "east-cut", "plan-cut", "floor-cut"]);
   const fittedSelects = [sectionSelect, languageSelect];
   const textRuler = document.createElement("canvas").getContext("2d");
   function fitSelects() {
@@ -127,6 +127,7 @@
     };
   });
 
+  const studio = window.createStudio(house, motion, translate, metricRows);
   const ranges = metrics.map((_, index) =>
     Math.max(...versions.flatMap((item) => item.results[index])) * 1.07);
   const displayDelta = (value) => `${value < 0 ? "−" : "+"}${format.format(Math.abs(value))}`;
@@ -180,10 +181,10 @@
     constructionImpact.replaceChildren(title, value, meaning);
   }
 
-  function resetModelView() {
+  function resetModelView(event) {
     sectionOverride = null;
     sectionSelect.value = "guided";
-    showView(true);
+    showView(true, Boolean(event));
   }
 
   function updateInsulationSelection() {
@@ -192,17 +193,20 @@
     resetModelView();
   }
 
-  function showView(animate) {
+  function showView(animate, reset = false) {
     fitSelects();
     const item = versions[version];
     const preset = sectionOverride || "guided";
     const selectedKeys = [...selectedInsulation].map(({ key }) => key);
-    const active = house?.setView(item, version, preset, animate, detail, selectedKeys) || item.view;
-    const section = sections.has(active);
-    viewport.dataset.view = active;
-    labelsToggle.disabled = !section;
-    house?.showLabels(section && labelsToggle.getAttribute("aria-pressed") === "true");
-    labelView();
+    studio.view(version, detail, preset, (view) => {
+      const active = house?.setView(item, version, view, animate, detail, selectedKeys) || item.view;
+      const section = sections.has(active);
+      viewport.dataset.view = active;
+      labelsToggle.disabled = !section;
+      house?.showLabels(section && labelsToggle.getAttribute("aria-pressed") === "true");
+      labelView();
+      return active;
+    }, reset);
   }
 
   function labelView() {
@@ -237,6 +241,7 @@
     byId("result-header").textContent = translate(detail ? "Combination demo / limit" : "Result / limit");
     sheet.classList.toggle("show-insulation-breakdown", Boolean(detail));
 
+    const readings = [];
     let passCount = 0;
     item.results.forEach(([result, limit], metricIndex) => {
       const { row, value, limit: limitNode, state, delta, unitNode, comparison, comparisonValue, comparisonDelta } = metricRows[metricIndex];
@@ -249,14 +254,12 @@
       const shownResult = detail ? previousResult + packageChange * share : result;
       const over = shownResult > limit;
       if (!over) passCount += 1;
-      row.classList.toggle("over", over);
+      readings.push([shownResult, limit, ranges[metricIndex]]);
       row.classList.toggle("is-key", focused && !detail);
       const resultLabel = format.format(shownResult);
-      value.textContent = resultLabel;
       limitNode.textContent = format.format(limit);
       unitNode.textContent = unit;
-      state.textContent = translate(over ? "Over" : "Pass");
-      row.style.setProperty("--fill", String(shownResult / ranges[metricIndex]));
+
       row.style.setProperty("--limit", `${limit / ranges[metricIndex] * 100}%`);
       delta.hidden = version === 0;
       if (version > 0) {
@@ -278,6 +281,7 @@
       }
     });
 
+    studio.readings(readings, format);
     const [glazed, glazedMinimum] = item.glazing;
     const short = glazed < glazedMinimum;
     byId("article-value").textContent = `${area.format(glazed)} / ${area.format(glazedMinimum)} m²`;
@@ -320,6 +324,7 @@
     detail = null;
     renderVersion(!initial);
     showView(!initial);
+    if (!initial) writeAddress();
   }
 
   function labelFullscreen() {
@@ -343,6 +348,7 @@
     house?.localize(translate);
     renderVersion(false);
     labelView();
+    studio.localize();
     labelFullscreen();
   }
 
@@ -352,6 +358,10 @@
   document.addEventListener("keydown", (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
       (event.target instanceof Element && event.target.closest("select, input, textarea, [contenteditable]"))) return;
+    if (/^[0-5]$/.test(event.key)) {
+      selectVersion(Number(event.key));
+      return;
+    }
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
       const nextIndex = version + (event.key === "ArrowRight" ? 1 : -1);
@@ -390,8 +400,25 @@
     renderChapter();
     fitSelects();
   });
-  languageSelect.addEventListener("change", () => setLanguage(languageSelect.value));
-  languageSelect.value = "en";
-  setLanguage("en");
-  selectVersion(0, true);
+  function writeAddress() {
+    if (location.protocol === "file:") return;
+    const url = new URL(location.href);
+    url.searchParams.set("v", "V" + version);
+    url.searchParams.set("lang", language);
+    history.replaceState(null, "", url);
+  }
+  languageSelect.addEventListener("change", () => {
+    setLanguage(languageSelect.value);
+    writeAddress();
+  });
+  const params = new URLSearchParams(location.search);
+  const requested = params.get("v") || "0";
+  const locale = params.get("lang");
+  languageSelect.value = ["zh", "fr"].includes(locale) ? locale : "en";
+  setLanguage(languageSelect.value);
+  selectVersion(/^v?[0-5]$/i.test(requested) ? Number(requested.slice(-1)) : 0, true);
+  requestAnimationFrame(() => requestAnimationFrame(() => byId("loading").remove()));
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    navigator.serviceWorker.register("./sw.js").catch(error => console.warn("Offline cache unavailable", error));
+  }
 })();
