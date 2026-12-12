@@ -978,7 +978,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
 
   function updateProjection() {
     const aspect = frameWidth / frameHeight;
-    const minimumAspect = frameWidth <= 560 ? 1.60 : 1.47;
+    const minimumAspect = frameWidth <= 560 ? 2.10 : 1.47;
     const height = viewSize * Math.max(1, minimumAspect / aspect);
     camera.left = -height * aspect / 2;
     camera.right = height * aspect / 2;
