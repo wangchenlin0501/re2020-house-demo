@@ -28,7 +28,7 @@ window.re2020 = {
     { key: "attic", label: "Attic ceiling", change: "8.1 → 40 cm rock wool", description: "The insulation belongs to the ceiling below the unheated attic.", camera: [11, 14, 19], focus: [0, 2.45, -1.45], size: 11.7 },
     { key: "leisure", label: "Leisure room", change: "4 → 20 cm EPS", description: "Added to the exterior walls around the heated basement leisure room.", section: "east-cut", camera: [25, 6.3, 7], focus: [3.8, -0.58, -2.0], size: 8.5 },
     { key: "basement", label: "Basement partitions", change: "4 → 10 cm EPS", description: "Added at the boundary between the heated leisure room and the unheated basement spaces.", section: "east-cut", camera: [24, 7.2, 9], focus: [3.25, -0.56, -1.75], size: 9.0 },
-    { key: "stairs", label: "Stairwell partitions", change: "0 → 10 cm EPS", description: "Added where heated ground-floor rooms meet the unheated stairwell.", section: "plan-cut", camera: [9, 22, 2.7], focus: [5.1, 0.15, 0.4], size: 5.6 },
+    { key: "stairs", label: "Stairwell partitions", change: "0 → 10 cm EPS", description: "Added where heated ground-floor rooms meet the unheated stairwell.", section: "plan-cut", camera: [-3.0, 11.5, 4.0], focus: [5.1, 0.6, 0.4], size: 5.2 },
   ],
   metrics: [
     { name: "Bbio", unit: "pts", series: "Bbio" },

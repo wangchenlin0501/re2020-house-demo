@@ -705,10 +705,11 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     surface.material = roofPaints.get(original);
   });
 
+  const stairLining = group(insulation);
   function lining(key, size, center, axis, direction, proportion, parent = insulation) {
     const face = center[dimensions[axis]] - direction * size[dimensions[axis]] / 2;
     for (const piece of liningPieces(parent, { key, size, center, axis, face, direction, proportion })) {
-      insulationParts.push({ ...piece, loose: parent === insulation });
+      insulationParts.push({ ...piece, loose: parent !== basementEastLining });
     }
   }
 
@@ -717,10 +718,10 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     basementEastLining);
   lining("basement", [0.10, 1.10, 3.42], [2.50, basementY + 0.56, -2.36], "x", 1, 0.40);
   lining("basement", [3.56, 1.10, 0.10], [4.34, basementY + 0.56, -0.70], "z", -1, 0.40);
-  lining("stairs", [0.10, 1.18, 1.18], [4.27, mainY + 0.60, -0.01], "x", -1, 0);
-  lining("stairs", [0.10, 1.18, 0.20], [4.27, mainY + 0.60, 1.55], "x", -1, 0);
-  lining("stairs", [1.66, 1.18, 0.10], [5.26, mainY + 0.60, -0.74], "z", -1, 0);
-  lining("stairs", [1.66, 1.18, 0.10], [5.26, mainY + 0.60, 1.76], "z", 1, 0);
+  lining("stairs", [0.10, 1.18, 1.18], [4.27, mainY + 0.60, -0.01], "x", -1, 0, stairLining);
+  lining("stairs", [0.10, 1.18, 0.20], [4.27, mainY + 0.60, 1.55], "x", -1, 0, stairLining);
+  lining("stairs", [1.66, 1.18, 0.10], [5.26, mainY + 0.60, -0.74], "z", -1, 0, stairLining);
+  lining("stairs", [1.66, 1.18, 0.10], [5.26, mainY + 0.60, 1.76], "z", 1, 0, stairLining);
   lining("attic", [width - 0.42, 0.40, 0.82], [0.10, ceiling - 0.18, north + 0.54], "y", 1, 0.2025);
   const floorInsulationY = mainY - 0.11;
   lining("floor", [split - left - 0.19, 0.16, depth], [(left + split) / 2 + 0.02, floorInsulationY, 0], "y", -1, 0.375);
@@ -1000,6 +1001,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     neighbors.visible = activeView !== "south";
     partitions.scale.y = activeView === "thermal" ? 0.32 : activeView === "plan-cut" ? 0.56 : 1;
     partitions.position.y = mainY * (1 - partitions.scale.y);
+    stairLining.scale.y = partitions.scale.y;
+    stairLining.position.y = partitions.position.y;
     shadeCeiling.visible = activeView === "sunlight";
     colors.glass.opacity = shadeCeiling.visible ? 0.28 : 0.74;
     const demonstratingShutters = currentVersion === 2;
