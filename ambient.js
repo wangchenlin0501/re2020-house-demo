@@ -79,13 +79,15 @@ window.createAmbientOcclusion = function createAmbientOcclusion(T, renderer, sce
       uniform sampler2D tSource; uniform sampler2D tDepth; uniform vec2 texel; varying vec2 vUv;
       void main() {
         float centre = texture2D(tDepth, vUv).x;
-        float total = 0.0; float weight = 0.0;
+        // At grazing angles all half-pixel neighbours may fail the depth test.
+        // Keep the centre sample so an isolated pixel cannot resolve to black.
+        float total = texture2D(tSource, vUv).x; float weight = 1.0;
         for (int x = -2; x < 2; x++) for (int y = -2; y < 2; y++) {
           vec2 uv = vUv + (vec2(float(x), float(y)) + 0.5) * texel;
           float similar = 1.0 - smoothstep(0.0004, 0.0016, abs(texture2D(tDepth, uv).x - centre));
           total += texture2D(tSource, uv).x * similar; weight += similar;
         }
-        gl_FragColor = vec4(vec3(total / max(weight, 0.001)), 1.0);
+        gl_FragColor = vec4(vec3(total / weight), 1.0);
       }`,
   });
   const composite = new T.ShaderMaterial({

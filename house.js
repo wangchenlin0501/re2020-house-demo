@@ -81,7 +81,11 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     roof: surface(0xad715d, textures.clay, 0.054, 0.84),
     ridge: surface(0xad6e55, textures.stucco, 0.022, 0.84),
     glass: material(0x77919a, { transparent: true, opacity: 0.74, roughness: 0.15, metalness: 0.18 }),
-    frame: material(0x454441, { roughness: 0.51 }),
+    frame: material(0x373a3a, { roughness: 0.51 }),
+    sash: material(0x64645f, { roughness: 0.42, metalness: 0.15 }),
+    limestone: surface(0xe4d6be, textures.concrete, 0.01),
+    plinth: surface(0x978979, textures.concrete, 0.024),
+    trim: surface(0xf5ebd7, textures.stucco, 0.009),
     door: surface(0xa98262, textures.oak, 0.022, 0.63),
     oak: surface(0xcc9e6d, textures.oak, 0.018, 0.56),
     metal: material(0x39464d, { metalness: 0.34, roughness: 0.36 }),
@@ -166,7 +170,10 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     return piece;
   }
   const removeContents = (layer) => {
-    layer.traverse((item) => item.geometry?.dispose());
+    layer.traverse((item) => {
+      if (item.isInstancedMesh) item.dispose();
+      item.geometry?.dispose();
+    });
     layer.clear();
   };
 
@@ -468,6 +475,75 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     box(layer, wall.axis === "x" ? [span, height, thickness] : [thickness, height, span],
       world(wall, along, vertical, offset), paint, outline);
 
+  // A section through a moulding. Coordinates are outward distance and height
+  // from the chosen datum. Mirror the section on the north elevation.
+  function moulding(parent, wall, span, center, datum, points, paint, wrap = false) {
+    const shape = new T.Shape(points.map(([x, y]) => new T.Vector2(x, y)));
+    const geometry = new T.ExtrudeGeometry(shape, { depth: span, bevelEnabled: false });
+    geometry.translate(0, 0, -span / 2);
+    const { position, uv } = geometry.attributes;
+    for (let i = 0; i < uv.count; i++) {
+      // Mitre the ends where the trim returns around the east gable.
+      const along = position.getZ(i);
+      if (wrap && (wall.axis === "z" || along < 0)) {
+        position.setZ(i, along + Math.sign(along) * position.getX(i));
+      }
+      uv.setXY(i, position.getZ(i) + center, position.getY(i) + position.getX(i));
+    }
+    if (wrap) geometry.computeVertexNormals();
+    const piece = mesh(parent, geometry, paint, null);
+    piece.position.set(...world(wall, center, datum));
+    piece.rotation.y = wall.axis === "x" ? -Math.PI / 2 : 0;
+    piece.scale.x = wall.sign;
+    piece.castShadow = true;
+    return piece;
+  }
+
+  // Group the fixed frame profiles by elevation and finish. The whole batch
+  // retracts with its glazing, including when the south opening changes size.
+  function windowFrames(layer, wall) {
+    const batches = new Map();
+    function bar(paint, x, y, w, h, depth, offset) {
+      const size = wall.axis === "x" ? [w, h, depth] : [depth, h, w];
+      const transform = new T.Matrix4().makeScale(...size);
+      transform.setPosition(...world(wall, x, y, offset));
+      if (!batches.has(paint)) batches.set(paint, []);
+      batches.get(paint).push(transform);
+    }
+    function add({ center, height, bottom }, span) {
+      const mid = bottom + height / 2;
+      function surround(inset, face, depth, offset, paint) {
+        const w = span - 2 * inset, h = height - 2 * inset;
+        for (const sign of [-1, 1]) {
+          bar(paint, center + sign * (w - face) / 2, mid, face, h, depth, offset);
+          bar(paint, center, mid + sign * (h - face) / 2, w - 2 * face, face, depth, offset);
+        }
+      }
+      surround(0, 0.052, 0.176, 0.016, colors.frame);
+      surround(0.052, 0.032, 0.105, 0.012, colors.sash);
+      if (span >= 1.15) {
+        bar(colors.frame, center, mid, 0.076, height - 0.168, 0.118, 0.018);
+        bar(colors.sash, center, mid, 0.042, height - 0.168, 0.016, 0.085);
+      }
+      // Raked top, a bevelled nose and a drip groove underneath.
+      moulding(layer, wall, span + 0.14, center, bottom, [
+        [0.074, 0.016], [0.11, 0.016], [0.228, -0.003], [0.238, -0.013],
+        [0.238, -0.07], [0.211, -0.07], [0.207, -0.056], [0.195, -0.056],
+        [0.191, -0.07], [0.074, -0.07],
+      ], colors.limestone);
+    }
+    function finish() {
+      for (const [paint, transforms] of batches) {
+        const bars = new T.InstancedMesh(new T.BoxGeometry(), paint, transforms.length);
+        transforms.forEach((transform, index) => bars.setMatrixAt(index, transform));
+        bars.castShadow = bars.receiveShadow = true;
+        bars.frustumCulled = false;
+        layer.add(bars);
+      }
+    }
+    return { add, finish };
+  }
+
   function buildFacade(side, livingWidth) {
     const wall = walls[side];
     const layers = facade[side];
@@ -500,6 +576,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
         layers.segments.push({ part: piece.part, bottom, top });
       }
     };
+    const frames = windowFrames(layers.glass, wall);
     let cursor = wall.low;
     for (const opening of openings[side]) {
       const span = opening.living ? livingWidth : opening.width;
@@ -511,35 +588,29 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
       wallPart(start, end, top, wall.height);
       cursor = end;
 
-      const insert = opening.door ? (opening.garage ? colors.garageDoor : colors.door) : colors.glass;
-      facadeBox(layers.glass, wall, span, opening.height, 0.08, opening.center,
-        opening.bottom + opening.height / 2, 0.013, insert);
-      for (const jamb of [start + 0.023, end - 0.023]) {
-        facadeBox(layers.glass, wall, 0.046, opening.height, 0.055, jamb,
-          opening.bottom + opening.height / 2, 0.064, colors.frame, null);
-      }
-      for (const sill of [opening.bottom + 0.024, top - 0.024]) {
-        facadeBox(layers.glass, wall, span, 0.048, 0.055, opening.center, sill, 0.064, colors.frame, null);
-      }
-      if (opening.garage) {
-        for (let joint = 1; joint < 5; joint += 1) {
-          facadeBox(layers.glass, wall, span - 0.10, 0.018, 0.008, opening.center,
-            opening.bottom + (opening.height * joint) / 5, 0.056, colors.doorGroove, null);
+      const middle = opening.bottom + opening.height / 2;
+      if (opening.door) {
+        facadeBox(layers.glass, wall, span, opening.height, 0.08, opening.center,
+          middle, 0.013, opening.garage ? colors.garageDoor : colors.door);
+        for (const jamb of [start + 0.023, end - 0.023]) {
+          facadeBox(layers.glass, wall, 0.046, opening.height, 0.055, jamb, middle, 0.064, colors.frame, null);
         }
-        facadeBox(layers.glass, wall, 0.19, 0.037, 0.036, opening.center,
-          opening.bottom + 0.60, 0.063, colors.frame, null);
+        for (const sill of [opening.bottom + 0.024, top - 0.024]) {
+          facadeBox(layers.glass, wall, span - 0.092, 0.048, 0.055, opening.center, sill, 0.064, colors.frame, null);
+        }
+        if (opening.garage) {
+          for (let joint = 1; joint < 5; joint += 1) {
+            facadeBox(layers.glass, wall, span - 0.10, 0.018, 0.008, opening.center,
+              opening.bottom + (opening.height * joint) / 5, 0.056, colors.doorGroove, null);
+          }
+          facadeBox(layers.glass, wall, 0.19, 0.037, 0.036, opening.center,
+            opening.bottom + 0.60, 0.063, colors.frame, null);
+        }
+        continue;
       }
-      if (!opening.door && span >= 1.15) {
-        facadeBox(layers.glass, wall, 0.033, opening.height, 0.045, opening.center,
-          opening.bottom + opening.height / 2, 0.066, colors.frame, null);
-      }
-      if (opening.door) continue;
-      facadeBox(layers.glass, wall, span + 0.105, 0.044, 0.20, opening.center,
-        opening.bottom + 0.012, 0.072, colors.slab, null);
-      for (const jamb of [start + 0.012, end - 0.012]) {
-        facadeBox(layers.glass, wall, 0.024, opening.height, 0.16, jamb,
-          opening.bottom + opening.height / 2, -0.07, colors.metal, null);
-      }
+      frames.add(opening, span);
+      facadeBox(layers.glass, wall, span - 0.16, opening.height - 0.16, 0.028,
+        opening.center, middle, 0.005, colors.glass, null);
 
       facadeBox(layers.shutter, wall, span + 0.12, 0.16, 0.17, opening.center, top + 0.085, 0.15, colors.shutter);
       const panel = group(layers.shutter);
@@ -553,6 +624,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
       }
       layers.panels.push(panel);
     }
+    frames.finish();
     wallPart(cursor, wall.high, 0, wall.height);
     layers.outline = line(layers.wall, [
       world(wall, wall.low, 0, wallThickness / 2), world(wall, wall.low, wall.height, wallThickness / 2),
@@ -643,9 +715,28 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     finish.position.y = top - treadFinish;
   }
 
+  // Finish the exposed slab edge without covering the basement openings.
+  // Stop at the party wall. The two removable bands follow the cut faces.
+  const plinths = {};
+  for (const side of ["south", "north", "east"]) {
+    const alongX = walls[side].axis === "x";
+    plinths[side] = moulding(base, walls[side], alongX ? width + 0.08 : depth,
+      alongX ? -0.04 : 0, 0, [[0.078, -0.275], [0.114, -0.275], [0.114, -0.073], [0.105, -0.062],
+        [0.105, -0.052], [0.125, -0.052], [0.125, -0.027], [0.08, -0.006]], colors.plinth, true);
+  }
+
   const roofAttic = group(roof);
   box(roofAttic, [width, 0.12, depth], [0, ceiling - 0.06, 0], colors.slab);
-  ridge(roofAttic, 0, width - 0.04, ceiling, roofRise, south, colors.wall);
+  ridge(roofAttic, 0, width + wallThickness, ceiling, roofRise, south, colors.wall, null);
+  // A continuous cove with a narrow shadow line under the eaves and gable.
+  for (const wall of [walls.north, walls.south, walls.east]) {
+    const alongX = wall.axis === "x";
+    moulding(roof, wall, alongX ? width + 0.08 : depth, alongX ? -0.04 : 0, wall.height,
+      [[0.071, -0.166], [0.115, -0.166], [0.115, -0.14], [0.103, -0.133],
+        [0.103, -0.119], [0.115, -0.096], [0.13, -0.082], [0.148, -0.075],
+        [0.148, -0.052], [0.167, -0.052], [0.167, 0.012], [0.071, 0.012]],
+      colors.trim, true);
+  }
   for (const direction of [-1, 1]) {
     const panel = box(roof, [width + 0.40, 0.14, roofSpan], [0, ceiling + roofRise / 2, direction * roofRun / 2], colors.roof, strongEdge);
     panel.rotation.x = direction * roofAngle;
@@ -654,47 +745,65 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
       for (let index = 0; index < uv.count; index += 1) uv.setY(index, -uv.getY(index));
     }
   }
-  const ridgeCap = mesh(roof, new T.CylinderGeometry(0.096, 0.096, width + 0.39, 12), colors.ridge, null);
+  const ridgeCap = mesh(roof, new T.CylinderGeometry(0.132, 0.132, width + 0.42, 20), colors.ridge, null);
   ridgeCap.rotation.z = Math.PI / 2;
-  ridgeCap.position.set(0, ceiling + roofRise + 0.105, 0);
-  const tileShape = new T.BoxGeometry(0.333, 0.029, 0.369, 6, 1, 1);
-  const vertices = tileShape.attributes.position;
-  for (let index = 0; index < vertices.count; index++) {
-    vertices.setY(index, vertices.getY(index) + 0.018 * Math.cos(vertices.getX(index) * 18.86)
-      + vertices.getZ(index) * 0.063);
+  ridgeCap.position.set(0, ceiling + roofRise + 0.133, 0);
+  // Interlocking clay tile. A broad pan leads into a rounded roll. The
+  // downhill lip overlaps the following course by 42 mm along the slope.
+  const courses = 13, columns = 38;
+  const pitch = roofSpan / courses;
+  const gauge = (width + 0.40) / columns;
+  const roll = [0.024, 0.013, 0.005, 0.001, 0, 0.003, 0.012,
+    0.036, 0.063, 0.074, 0.071, 0.052, 0.024];
+  const tileShape = new T.BoxGeometry(gauge, 0.022, pitch + 0.042, roll.length - 1, 1, 1);
+  const { position: vertices, normal: normals } = tileShape.attributes;
+  const clayTint = [];
+  for (let i = 0; i < vertices.count; i++) {
+    const u = vertices.getX(i) / gauge + 0.5;
+    const z = vertices.getZ(i);
+    const rise = roll[Math.round(u * (roll.length - 1))];
+    vertices.setY(i, vertices.getY(i) + rise + z * 0.076);
+    // Firing variation on the crown and a darker return below the nose.
+    const tone = normals.getY(i) > 0 ? 0.85 + rise * 2.4 : 0.58;
+    clayTint.push(tone, tone, tone);
   }
+  tileShape.setAttribute("color", new T.Float32BufferAttribute(clayTint, 3));
   tileShape.computeVertexNormals();
-  const tileFinish = material(0xb8755b);
-  const tiles = new T.InstancedMesh(tileShape, tileFinish, 2 * 13 * 38);
+  const tileFinish = material(0xbf795a, { vertexColors: true, roughness: 0.86 });
+  const tiles = new T.InstancedMesh(tileShape, tileFinish, 2 * courses * columns);
   const stamp = new T.Object3D();
   let tileIndex = 0;
   for (const side of [-1, 1]) {
-    for (let row = 0; row < 13; row++) {
-      const along = (row + 0.5) * roofSpan / 13;
-      for (let column = 0; column < 38; column++) {
-        stamp.position.set((column - 18.5) * 0.334, ceiling + roofRise - along * Math.sin(roofAngle) + 0.105,
+    for (let row = 0; row < courses; row++) {
+      const along = (row + 0.5) * pitch;
+      for (let column = 0; column < columns; column++) {
+        stamp.position.set((column - (columns - 1) / 2) * gauge, ceiling + roofRise - along * Math.sin(roofAngle) + 0.103,
           side * along * Math.cos(roofAngle));
         stamp.rotation.set(roofAngle, side === 1 ? 0 : Math.PI, 0, "YXZ");
         stamp.updateMatrix();
         tiles.setMatrixAt(tileIndex, stamp.matrix);
-        tiles.setColorAt(tileIndex, new T.Color().setScalar(0.89 + 0.105 * Math.sin(tileIndex * 12.31 + row * 17)));
+        tiles.setColorAt(tileIndex, new T.Color().setScalar(0.94 + 0.105 * Math.sin(tileIndex * 12.31 + row * 17)));
         tileIndex++;
       }
     }
     const eave = side * (roofRun + 0.04);
     rod(roof, [left - 0.2, ceiling - 0.04, eave], [right + 0.2, ceiling - 0.04, eave], 0.073, colors.metal);
     for (const end of [left + 0.13, right - 0.13]) {
-      rod(roof, [end, ceiling - 0.04, eave], [end, ceiling - 0.25, eave - side * 0.12], 0.045, colors.metal);
-      rod(roof, [end, ceiling - 0.25, eave - side * 0.12], [end, 0.06, eave - side * 0.12], 0.045, colors.metal);
+      rod(roof, [end, ceiling - 0.04, eave], [end, ceiling - 0.25, eave - side * 0.085], 0.045, colors.metal);
+      rod(roof, [end, ceiling - 0.25, eave - side * 0.085], [end, 0.06, eave - side * 0.085], 0.045, colors.metal);
     }
   }
   tiles.receiveShadow = true;
   tiles.frustumCulled = false;
   roof.add(tiles);
-  for (let index = -12; index <= 12; index++) {
-    rod(roof, [index * 0.50 - 0.26, ceiling + roofRise + 0.12, 0],
-      [index * 0.50 + 0.22, ceiling + roofRise + 0.12, 0], 0.105, colors.ridge);
+  // Raised joints along the continuous cap, batched into a single draw.
+  const collars = new T.InstancedMesh(new T.CylinderGeometry(0.15, 0.146, 0.048, 16), colors.ridge, 26);
+  for (let i = 0; i < collars.count; i++) {
+    const x = (i / (collars.count - 1) - 0.5) * (width + 0.36);
+    collars.setMatrixAt(i, new T.Matrix4().makeRotationZ(Math.PI / 2).setPosition(x, ridgeCap.position.y, 0));
   }
+  collars.frustumCulled = false;
+  roof.add(collars);
   const roofPaints = new Map();
   roof.traverse((surface) => {
     if (!surface.material) return;
@@ -740,6 +849,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     fascia.push(box(base, [0.08, 0.16, depth],
       [edge * (right + 0.04), floorInsulationY, 0], colors.aggregate, null));
   }
+  // Clearance for the tile crowns, including the small pitch difference.
+  const panelStandOff = 0.264;
   const panelAngle = Math.PI * 18 / 180;
   const panelWidth = 1.0;
   const panelLength = 32.28 / 18;
@@ -747,7 +858,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     for (let column = 0; column < 9; column += 1) {
       const positionZ = 1.05 + row * 1.79;
       const panel = box(solar, [panelWidth, 0.055, panelLength], [(column - 4) * 1.05,
-        ceiling + roofRise - Math.tan(roofAngle) * positionZ + 0.21, positionZ], colors.solar, strongEdge);
+        ceiling + roofRise - Math.tan(roofAngle) * positionZ + panelStandOff, positionZ], colors.solar, strongEdge);
       panel.rotation.x = panelAngle;
       panel.userData.rest = panel.position.y;
       for (const edge of [-0.49, 0.49]) {
@@ -1163,6 +1274,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     const revealBasement = cutAmount >= 0.51;
     const southOpen = faceCut.south >= 0.51;
     const eastOpen = faceCut.east >= 0.51;
+    plinths.south.visible = !southOpen;
+    plinths.east.visible = !eastOpen;
     fascia[2].visible = !southOpen;
     fascia[3].visible = !eastOpen;
     southGrade.visible = !southOpen;
@@ -1278,7 +1391,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     solarFlow.visible = currentVersion === 4 && featureTime > 620 && featureTime < 2100 && !motionPreference.matches;
     if (solarFlow.visible) {
       const positionZ = 0.22 + ((featureTime - 620) / 1480) * 3.46;
-      solarFlow.position.set(0, ceiling + roofRise - Math.tan(roofAngle) * positionZ + 0.253, positionZ);
+      solarFlow.position.set(0, ceiling + roofRise - Math.tan(roofAngle) * positionZ + panelStandOff + 0.043, positionZ);
       sunGlint.opacity = 0.45 * Math.sin(Math.PI * (featureTime - 620) / 1480);
     }
     highlightOpening.scale.x = currentWidth / 1.8;
