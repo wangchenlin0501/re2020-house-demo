@@ -27,7 +27,7 @@ window.re2020 = {
     { key: "floor", label: "Ground floor", change: "6 → 16 cm EPS", description: "Insulation below the heated floor over the crawlspace and unheated basement.", section: "floor-cut", camera: [12, 2.8, 19], focus: [2.3, 0.40, 3.7], size: 3.6 },
     { key: "attic", label: "Attic ceiling", change: "8.1 → 40 cm rock wool", description: "The insulation belongs to the ceiling below the unheated attic.", camera: [13, 6.5, 9], focus: [4.8, 2.8, -3.5], size: 3.7 },
     { key: "leisure", label: "Leisure room", change: "4 → 20 cm EPS", description: "Added to the exterior walls around the heated basement leisure room.", section: "east-cut", camera: [16, 3.5, 10], focus: [4.4, -1.0, -3.6], size: 3.8 },
-    { key: "basement", label: "Basement partitions", change: "4 → 10 cm EPS", description: "Added at the boundary between the heated leisure room and the unheated basement spaces.", section: "east-cut", camera: [16, 4.5, 10], focus: [4.0, -1.44, -1.6], size: 4.0 },
+    { key: "basement", label: "Basement partitions", change: "4 → 10 cm EPS", description: "Added at the boundary between the heated leisure room and the unheated basement spaces.", section: "east-cut", camera: [19, 2.0, -4.0], focus: [3.6, -1.45, -1.7], size: 3.7 },
     { key: "stairs", label: "Stairwell partitions", change: "0 → 10 cm EPS", description: "Added where heated ground-floor rooms meet the unheated stairwell.", section: "plan-cut", camera: [-3.0, 11.5, 4.0], focus: [5.15, 0.84, 0.51], size: 3.6 },
   ],
   metrics: [
