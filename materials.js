@@ -54,12 +54,23 @@ window.createHouseTextures = function createHouseTextures(T, anisotropy) {
     [236 + 14 * cloud + 12 * grain + 10 * grit + 9 * fleck, 2, -3], size);
   const concreteFinish = size => surface(71, [2.2, 2.2], (_u, _v, cloud, grain, grit, fleck) =>
     [228 + 22 * cloud + 15 * grain + 13 * grit + (fleck < -0.46 ? -24 : 9 * fleck), 2, -1], size);
+  // Two bays per repeat. Preserve a narrow saw cut and a lighter arris
+  // at each joint without a separate, nearly coplanar floor mesh.
+  const honed = surface(109, [4, 4], (u, v, cloud, grain, grit, fleck, cells) => {
+    const x = (u * 2 + 0.18) % 1, y = (v * 2 + 0.37) % 1;
+    const distance = Math.min(x, 1 - x, y, 1 - y);
+    const joint = distance < 0.0025 ? -81 : distance < 0.006 ? 9 : 0;
+    const panel = cells[Math.floor(u * 2 + 0.18) % 2 + 2 * (Math.floor(v * 2 + 0.37) % 2)];
+    return [220 + 14 * panel + 20 * cloud + 9 * grain + 10 * grit + 12 * fleck + joint, 2, -2];
+  }, 512);
   const boards = surface(48, [2.4, 2.4], (along, across, cloud, grain, grit, fleck, cells) => {
     const row = Math.floor(across * 12);
     const seam = (along * 2 + row * 0.41) % 1;
-    const ring = Math.sin(across * 620 + cloud * 8 + grain * 2);
+    const plank = (Math.floor(along * 2 + row * 0.41) % 2) + row * 2;
+    const figure = across * 2 * Math.PI * 94 + cloud * 11 + grain * 2 + cells[plank] * 19;
+    const ring = Math.sin(figure) + 0.45 * Math.sin(figure * 2 + cloud * 8);
     return [seam < 0.009 || across * 12 % 1 < 0.035 ? 161 :
-      221 + 24 * cells[row] + 8 * ring + 13 * grit + 9 * fleck, 8, -9];
+      216 + 34 * cells[plank] + 10 * ring + 11 * grit + 10 * fleck, 8, -9];
   }, 512);
   const tile = surface(40, [1.2, 1.2], (along, across, cloud, grain, grit) =>
     [Math.min(along * 3 % 1, across * 3 % 1) < 0.019 ? 165 : 228 + 15 * cloud + 9 * grain + 6 * grit]);
@@ -67,7 +78,7 @@ window.createHouseTextures = function createHouseTextures(T, anisotropy) {
     [(along * 4 + Math.floor(across * 6) / 2) % 1 < 0.03 || across * 6 % 1 < 0.06
       ? 244 : 189 + 23 * grain + 19 * grit + 12 * cloud, 16, -12]);
   return {
-    boards, tile, brick,
+    boards, tile, brick, honed,
     stucco: plasterFinish(256), concrete: concreteFinish(256),
     closeUp: () => ({ stucco: plasterFinish(512), concrete: concreteFinish(512) }),
     soil: surface(39, [3, 1.65], (_u, v, cloud, grain, grit, fleck) =>

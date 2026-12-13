@@ -75,6 +75,9 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     wall: surface(0xe9dbc5, textures.stucco, 0.023),
     interior: surface(0xf1e9dd, textures.stucco, 0.012),
     foundation: surface(0xb9b5ad, textures.concrete, 0.037),
+    floorFinish: surface(0xc5c1b9, textures.honed, 0.009, 0.72),
+    basementTrim: surface(0x98948c, textures.concrete, 0.008),
+    skirting: surface(0xdacbb6, textures.stucco, 0.009),
     slab: surface(0xe8e5e0, textures.concrete, 0.018),
     aggregate: surface(0xbcb8b1, textures.concrete, 0.031),
     topping: surface(0xe3d8c8, textures.stucco, 0.014),
@@ -218,7 +221,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const well = { center: 4.28, width: 1.60, depth: 0.70, level: -1.055 };
   const wellLeft = well.center - well.width / 2;
   const wellRight = well.center + well.width / 2;
-  const earthBottom = basementY - 0.22;
+  const basementSlabDepth = 0.16;
+  const earthBottom = basementY - basementSlabDepth;
   const plotWidth = site.east - site.west, plotDepth = site.front - site.back;
   const plotX = (site.east + site.west) / 2, plotZ = (site.front + site.back) / 2;
   box(terrain, [plotWidth + 0.10, 0.18, plotDepth + 0.10], [plotX, earthBottom - 0.09, plotZ], colors.screed, strongEdge);
@@ -393,6 +397,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     const positionZ = (minZ + maxZ) / 2;
     const slab = box(base, [maxX - minX, 0.18, maxZ - minZ],
       [positionX, slabBottom + 0.09, positionZ], colors.aggregate, null);
+    // The structural slab blocks sunlight even between adjacent EPS panels.
+    slab.castShadow = true;
     deck.push(slab);
     box(base, [maxX - minX, 0.03, maxZ - minZ], [positionX, mainY - 0.015, positionZ], colors.topping, null);
   }
@@ -400,7 +406,17 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   slabPanel(stairOpening.right, slabEast, slabNorth, slabSouth);
   slabPanel(stairOpening.left, stairOpening.right, slabNorth, stairOpening.north);
   slabPanel(stairOpening.left, stairOpening.right, stairOpening.south, slabSouth);
-  box(base, [right - split + wallThickness, 0.16, depth + wallThickness], [(right + split) / 2, basementY - 0.08, 0], colors.foundation, null);
+  // Keep the slab datum fixed. Only the wearing surface has control joints.
+  const basementSlab = box(base, [right - split + wallThickness, basementSlabDepth, depth + wallThickness],
+    [(right + split) / 2, basementY - basementSlabDepth / 2, 0], colors.foundation, null);
+  const slabGeometry = basementSlab.geometry;
+  const topFace = slabGeometry.groups.find(({ start }) =>
+    slabGeometry.attributes.normal.getY(slabGeometry.index.getX(start)) > 0.99);
+  slabGeometry.clearGroups();
+  slabGeometry.addGroup(0, topFace.start, 0);
+  slabGeometry.addGroup(topFace.start, topFace.count, 1);
+  slabGeometry.addGroup(topFace.start + topFace.count, slabGeometry.index.count - topFace.start - topFace.count, 0);
+  basementSlab.material = [colors.foundation, colors.floorFinish];
   box(base, [split - left, 0.50, 0.14], [(left + split) / 2, 0.25, north], colors.foundation);
   const crawlFront = box(base, [split - left, 0.50, 0.14], [(left + split) / 2, 0.25, south], colors.foundation);
   box(base, [0.14, 0.50, depth], [left, 0.25, 0], colors.foundation);
@@ -525,6 +541,14 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
         bar(colors.frame, center, mid, 0.076, height - 0.168, 0.118, 0.018);
         bar(colors.sash, center, mid, 0.042, height - 0.168, 0.016, 0.085);
       }
+      if (bottom > 0) {
+        // Interior plaster returns end at the frame. The sill projects just
+        // past the thickest lining and stays with the window during cuts.
+        for (const sign of [-1, 1]) {
+          bar(colors.trim, center + sign * (span / 2 - 0.012), mid, 0.024, height, 0.208, -0.176);
+        }
+        bar(colors.trim, center, bottom + 0.014, span + 0.046, 0.04, 0.245, -0.195);
+      }
       // Raked top, a bevelled nose and a drip groove underneath.
       moulding(layer, wall, span + 0.14, center, bottom, [
         [0.074, 0.016], [0.11, 0.016], [0.228, -0.003], [0.238, -0.013],
@@ -602,6 +626,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
           for (let joint = 1; joint < 5; joint += 1) {
             facadeBox(layers.glass, wall, span - 0.10, 0.018, 0.008, opening.center,
               opening.bottom + (opening.height * joint) / 5, 0.056, colors.doorGroove, null);
+            facadeBox(layers.glass, wall, span - 0.06, 0.022, 0.026, opening.center,
+              opening.bottom + (opening.height * joint) / 5, -0.039, colors.sash, null);
           }
           facadeBox(layers.glass, wall, 0.19, 0.037, 0.036, opening.center,
             opening.bottom + 0.60, 0.063, colors.frame, null);
@@ -655,10 +681,22 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   }
   const basementRoomLayer = group(rooms);
   const partitions = group(rooms);
+  // Batch baseboards per storey. Keep clear of the stair opening and
+  // follow the partition group when a view lowers the cut height.
+  const trimRuns = new Map([[partitions, []], [basementRoomLayer, []]]);
   const partition = (layer, start, end, floor, height, paint = colors.interior) => {
     const length = Math.hypot(end[0] - start[0], end[1] - start[1]);
     const piece = box(layer, [length, height, 0.09], [(start[0] + end[0]) / 2, floor + height / 2, (start[1] + end[1]) / 2], paint);
     piece.rotation.y = -Math.atan2(end[1] - start[1], end[0] - start[0]);
+    const basement = layer === basementRoomLayer;
+    const trimHeight = basement ? 0.118 : 0.086;
+    for (const sign of [-1, 1]) {
+      const centre = new T.Vector3(0, 0, sign * 0.053).applyQuaternion(piece.quaternion);
+      centre.add(piece.position);
+      centre.y = floor + (basement ? 0.002 : 0.011) + trimHeight / 2;
+      trimRuns.get(layer).push(new T.Matrix4().compose(centre, piece.quaternion,
+        new T.Vector3(length - 0.01, trimHeight, 0.017)));
+    }
     contact(rooms, length, [piece.position.x, floor + 0.014, piece.position.z], piece.rotation.y);
     return piece;
   };
@@ -676,6 +714,14 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   partition(basementRoomLayer, [4.31, -0.62], [4.31, -0.47], basementY, 1.22, colors.foundation);
   partition(basementRoomLayer, [4.31, 0.43], [4.31, 1.62], basementY, 1.22, colors.foundation);
   partition(basementRoomLayer, [4.31, 1.62], [right, 1.62], basementY, 1.22, colors.foundation);
+  for (const [layer, runs] of trimRuns) {
+    const paint = layer === basementRoomLayer ? colors.basementTrim : colors.skirting;
+    const trim = new T.InstancedMesh(new T.BoxGeometry(), paint, runs.length);
+    runs.forEach((transform, index) => trim.setMatrixAt(index, transform));
+    trim.receiveShadow = true;
+    trim.frustumCulled = false;
+    layer.add(trim);
+  }
   const staircase = group(rooms);
   const stepTurn = { x: 5.24, z: 0.52, east: 0.81, width: 0.98 };
   const treadRun = (stepTurn.x - stairOpening.left) / 5;
@@ -834,11 +880,12 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   lining("stairs", [1.66, 1.18, 0.10], [5.26, mainY + 0.60, -0.74], "z", -1, 0, stairLining);
   lining("stairs", [1.66, 1.18, 0.10], [5.26, mainY + 0.60, 1.76], "z", 1, 0, stairLining);
   lining("attic", [width - 0.42, 0.40, 0.82], [0.10, ceiling - 0.18, north + 0.54], "y", 1, 0.2025);
+  // Close the lining up to the stair opening, never across its void.
   const floorInsulationY = mainY - 0.11;
   lining("floor", [split - left - 0.19, 0.16, depth], [(left + split) / 2 + 0.02, floorInsulationY, 0], "y", -1, 0.375);
-  lining("floor", [stairOpening.left - split - 0.09, 0.16, south + 0.56],
-    [(stairOpening.left + split) / 2, floorInsulationY, (south - 0.56) / 2], "y", -1, 0.375);
-  lining("floor", [right - stairOpening.left - 0.09, 0.16, south - stairOpening.south],
+  lining("floor", [stairOpening.left - split - 0.045, 0.16, south + 0.56],
+    [(stairOpening.left + split + 0.045) / 2, floorInsulationY, (south - 0.56) / 2], "y", -1, 0.375);
+  lining("floor", [right - stairOpening.left, 0.16, south - stairOpening.south],
     [(right + stairOpening.left) / 2, floorInsulationY, (south + stairOpening.south) / 2], "y", -1, 0.375);
   lining("floor", [2.35 - split, 0.16, 3.46], [(2.35 + split) / 2, floorInsulationY, -2.38], "y", -1, 0.375);
   const infill = box(base, [right - 2.35, 0.16, 3.61], [(right + 2.35) / 2, floorInsulationY, north + 1.805], colors.aggregate, null);
@@ -1434,6 +1481,11 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     }
   }
 
+  function drawHouse(viewCamera) {
+    renderer.render(scene, viewCamera);
+    occlusion?.apply(viewCamera, frameWidth, frameHeight);
+  }
+
   function render(now) {
     frameRequest = 0;
     if (workshopKey) {
@@ -1482,8 +1534,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
       lastShadowFrame = now;
       shadowState = stateStart;
     }
-    renderer.render(scene, sharedCamera || camera);
-    occlusion?.apply(sharedCamera || camera, frameWidth, frameHeight);
+    drawHouse(sharedCamera || camera);
     if (peer) peer.sync(camera);
     if (!reference && (cameraMove || elapsed < featureDelay + settleTime
       || (!motionPreference.matches && lastShadowFrame < settledAt))) schedule();
@@ -1510,7 +1561,9 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     ), camera);
     const targets = [];
     scene.traverseVisible(piece => {
-      if (piece.isMesh && piece !== shadow && piece !== shadeCeiling && piece.material.opacity > 0.5) targets.push(piece);
+      if (!piece.isMesh || piece === shadow || piece === shadeCeiling) return;
+      const paint = Array.isArray(piece.material) ? piece.material[0] : piece.material;
+      if (paint.opacity > 0.5) targets.push(piece);
     });
     const hit = raycaster.intersectObjects(targets)[0];
     if (!hit) return;
@@ -1535,7 +1588,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     sync(source) {
       sharedCamera = source;
       if (cameraMove) render(performance.now());
-      else renderer.render(scene, source);
+      else drawHouse(source);
     },
     layers(key) {
       workshopKey = key;
