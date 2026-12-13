@@ -18,8 +18,9 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   controls.maxPolarAngle = Math.PI * 0.60;
   controls.minZoom = 0.45;
   controls.maxZoom = 3;
-  scene.add(new T.HemisphereLight(0xffffff, 0xbcada1, 0.96));
-  const sunlight = new T.DirectionalLight(0xfff6e8, 0.61);
+  // A cool sky dome and a warmer low sun give faces a readable daylight split.
+  scene.add(new T.HemisphereLight(0xf1f6ff, 0xb5a690, 0.86));
+  const sunlight = new T.DirectionalLight(0xffefd9, 0.78);
   sunlight.position.set(-5.5, 14, 8);
   sunlight.castShadow = true;
   const shadeCeiling = new T.Mesh(new T.BoxGeometry(12.7, 0.1, 8.82),
@@ -106,24 +107,75 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     garageDoor: material(0x606468, { roughness: 0.55 }),
     doorGroove: material(0x3e454c),
   };
+  // Paris sky, a tree line and paving for reflections only. Masonry keeps
+  // its diffuse look, while glazing, metal and finished wood pick it up.
   const horizon = document.createElement("canvas");
-  horizon.width = 256;
-  horizon.height = 128;
+  horizon.width = 1024;
+  horizon.height = 512;
   const sky = horizon.getContext("2d");
-  const gradient = sky.createLinearGradient(0, 0, 0, 128);
-  for (const [stop, tone] of [[0, "#729acb"], [0.47, "#edf6fe"], [0.51, "#9fa8af"], [1, "#373f41"]]) {
+  const gradient = sky.createLinearGradient(0, 0, 0, 512);
+  for (const [stop, tone] of [[0, "#4f7fb9"], [0.26, "#8db4dd"], [0.46, "#e9f2fa"],
+    [0.5, "#c8cbc6"], [0.56, "#8e8a82"], [1, "#4a4844"]]) {
     gradient.addColorStop(stop, tone);
   }
   sky.fillStyle = gradient;
-  sky.fillRect(0, 0, 256, 128);
+  sky.fillRect(0, 0, 1024, 512);
+  for (let cloud = 0; cloud < 16; cloud++) {
+    const x = (cloud * 197) % 1024, y = 70 + (cloud * 53) % 120;
+    const puff = sky.createRadialGradient(x, y, 0, x, y, 70 + (cloud % 4) * 18);
+    puff.addColorStop(0, "rgba(255,255,255,.42)");
+    puff.addColorStop(1, "rgba(255,255,255,0)");
+    sky.fillStyle = puff;
+    sky.fillRect(x - 130, y - 70, 260, 140);
+  }
+  const glow = sky.createRadialGradient(190, 92, 0, 190, 92, 120);
+  glow.addColorStop(0, "rgba(255,250,232,1)");
+  glow.addColorStop(0.18, "rgba(255,240,205,.75)");
+  glow.addColorStop(1, "rgba(255,240,205,0)");
+  sky.fillStyle = glow;
+  sky.fillRect(60, 0, 270, 230);
+  sky.fillStyle = "#6f7c70";
+  for (let x = 0; x < 1024; x += 9) {
+    const crown = 10 + 14 * Math.abs(Math.sin(x * 0.037)) + 9 * Math.abs(Math.sin(x * 0.11));
+    sky.fillRect(x, 252 - crown, 10, crown + 4);
+  }
+  sky.fillStyle = "#a9a59b";
+  sky.fillRect(0, 254, 1024, 6);
   const reflection = new T.CanvasTexture(horizon);
   reflection.mapping = T.EquirectangularReflectionMapping;
   reflection.encoding = T.sRGBEncoding;
-  for (const paint of [colors.glass, colors.solar, colors.wellGlass]) {
-    paint.envMap = reflection;
-    paint.envMapIntensity = 0.65;
-    paint.roughness = 0.18;
+  const prefilter = new T.PMREMGenerator(renderer);
+  const environment = prefilter.fromEquirectangular(reflection).texture;
+  prefilter.dispose();
+  reflection.dispose();
+  for (const [paint, intensity, roughness, metalness] of [
+    [colors.glass, 1.05, 0.04, 0.1], [colors.wellGlass, 0.9, 0.05, 0.08], [colors.solar, 0.95, 0.1, 0.28],
+    [colors.metal, 0.7, 0.3, 0.55], [colors.frame, 0.42, 0.36, 0.12], [colors.sash, 0.5, 0.3, 0.2],
+    [colors.garageDoor, 0.38, 0.42, 0.18], [colors.machine, 0.3, 0.42, 0.04], [colors.shutter, 0.24, 0.42, 0],
+    [colors.oak, 0.28, 0.46, 0], [colors.woodFloor, 0.24, 0.5, 0], [colors.tile, 0.36, 0.3, 0],
+  ]) {
+    Object.assign(paint, { envMap: environment, envMapIntensity: intensity, roughness, metalness });
   }
+  // Glass reflects more and becomes less transparent towards grazing views.
+  colors.glass.onBeforeCompile = (shader) => {
+    shader.vertexShader = "varying vec3 vGlassWorld;\n" + shader.vertexShader.replace("#include <project_vertex>",
+      "#include <project_vertex>\n  vGlassWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    shader.fragmentShader = "varying vec3 vGlassWorld;\n" + shader.fragmentShader.replace(
+      "gl_FragColor = vec4( outgoingLight, diffuseColor.a );", `
+      vec3 glassView = isOrthographic ? vec3( 0.0, 0.0, 1.0 ) : normalize( vViewPosition );
+      float glassFresnel = pow( 1.0 - saturate( abs( dot( normal, glassView ) ) ), 2.4 );
+      // Orthographic views share one view vector, so vary the sky reflection
+      // across each pane and let it drift as the camera turns.
+      vec3 lookDir = normalize( vec3( viewMatrix[ 0 ][ 2 ], viewMatrix[ 1 ][ 2 ], viewMatrix[ 2 ][ 2 ] ) );
+      float drift = dot( lookDir.xz, vec2( 1.7, -1.3 ) );
+      float sweep = fract( ( vGlassWorld.x + vGlassWorld.z ) * 0.34 - vGlassWorld.y * 0.52 + drift );
+      float sheen = smoothstep( 0.0, 0.06, sweep ) * ( 1.0 - smoothstep( 0.06, 0.19, sweep ) )
+        + 0.55 * smoothstep( 0.3, 0.33, sweep ) * ( 1.0 - smoothstep( 0.33, 0.39, sweep ) );
+      float skyline = smoothstep( 0.2, 2.9, vGlassWorld.y );
+      outgoingLight *= mix( 0.8, 1.0, skyline );
+      outgoingLight += vec3( 0.15, 0.17, 0.19 ) * sheen + vec3( 0.05, 0.075, 0.11 ) * skyline + vec3( 0.14 ) * glassFresnel;
+      gl_FragColor = vec4( outgoingLight, mix( diffuseColor.a, 0.97, max( 0.62 * glassFresnel, 0.4 * sheen ) ) );`);
+  };
   const addedPaint = Object.fromEntries(window.re2020.insulation.map(({ key }) => [key, colors.addedInsulation.clone()]));
   const shadowCasters = new Set([colors.wall, colors.interior, colors.foundation, colors.roof,
     colors.ridge, colors.shutter, colors.frame, colors.door, colors.insulation, colors.priorInsulation,
@@ -143,6 +195,77 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     parent.add(item);
     return item;
   };
+  // A box with 45 degree chamfers on all twelve edges. Faces stay flat, so
+  // the narrow bevels catch light like eased timber, metal and stone edges.
+  function chamferGeometry(sizes, cut, center) {
+    const half = sizes.map((size) => size / 2);
+    const amount = Math.min(cut, Math.min(...half) * 0.45);
+    const inner = half.map((size) => size - amount);
+    const positions = [], normals = [], uvs = [];
+    const point = (signs, full) => signs.map((sign, axis) => sign * (axis === full ? half[axis] : inner[axis]));
+    function face(points) {
+      const [first, second, third] = points.map((coords) => new T.Vector3(...coords));
+      const normal = second.clone().sub(first).cross(third.clone().sub(first)).normalize();
+      const middle = points.reduce((sum, coords) => sum.add(new T.Vector3(...coords)), new T.Vector3());
+      if (normal.dot(middle) < 0) {
+        points.reverse();
+        normal.negate();
+      }
+      const ax = Math.abs(normal.x), ay = Math.abs(normal.y), az = Math.abs(normal.z);
+      for (let index = 1; index + 1 < points.length; index++) {
+        for (const coords of [points[0], points[index], points[index + 1]]) {
+          positions.push(...coords);
+          normals.push(normal.x, normal.y, normal.z);
+          if (!center) uvs.push(0, 0);
+          else {
+            const [x, y, z] = coords.map((value, axis) => value + center[axis]);
+            uvs.push(...(ax >= ay && ax >= az ? [z, y] : ay >= az ? [x, -z] : [x, y]));
+          }
+        }
+      }
+    }
+    for (let axis = 0; axis < 3; axis++) {
+      const [first, second] = [0, 1, 2].filter((other) => other !== axis);
+      for (const sign of [-1, 1]) {
+        face([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => {
+          const signs = [0, 0, 0];
+          signs[axis] = sign;
+          signs[first] = u;
+          signs[second] = v;
+          return point(signs, axis);
+        }));
+      }
+    }
+    for (let along = 0; along < 3; along++) {
+      const [first, second] = [0, 1, 2].filter((other) => other !== along);
+      for (const one of [-1, 1]) {
+        for (const two of [-1, 1]) {
+          const signs = (end) => {
+            const result = [0, 0, 0];
+            result[first] = one;
+            result[second] = two;
+            result[along] = end;
+            return result;
+          };
+          face([point(signs(-1), first), point(signs(1), first), point(signs(1), second), point(signs(-1), second)]);
+        }
+      }
+    }
+    for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+      face([0, 1, 2].map((full) => point([x, y, z], full)));
+    }
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
+    geometry.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
+    return geometry;
+  }
+  function eased(parent, sizes, center, paint, cut, outline = edgeMaterial) {
+    const item = mesh(parent, chamferGeometry(sizes, cut, paint.map ? center : null), paint, null);
+    if (outline) item.add(new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(...sizes)), outline));
+    item.position.set(...center);
+    return item;
+  }
   const box = (parent, sizes, center, paint, outline = edgeMaterial) => {
     const geometry = new T.BoxGeometry(...sizes);
     if (paint.map) {
@@ -521,10 +644,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     const batches = new Map();
     function bar(paint, x, y, w, h, depth, offset) {
       const size = wall.axis === "x" ? [w, h, depth] : [depth, h, w];
-      const transform = new T.Matrix4().makeScale(...size);
-      transform.setPosition(...world(wall, x, y, offset));
       if (!batches.has(paint)) batches.set(paint, []);
-      batches.get(paint).push(transform);
+      batches.get(paint).push({ size, center: world(wall, x, y, offset) });
     }
     function add({ center, height, bottom }, span) {
       const mid = bottom + height / 2;
@@ -557,12 +678,23 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
       ], colors.limestone);
     }
     function finish() {
-      for (const [paint, transforms] of batches) {
-        const bars = new T.InstancedMesh(new T.BoxGeometry(), paint, transforms.length);
-        transforms.forEach((transform, index) => bars.setMatrixAt(index, transform));
+      // One merged, chamfered mesh per finish keeps the draw count low.
+      for (const [paint, parts] of batches) {
+        const merged = { position: [], normal: [], uv: [] };
+        for (const { size, center } of parts) {
+          const piece = chamferGeometry(size, 0.009, paint.map ? center : null);
+          const coords = piece.attributes.position.array;
+          for (let index = 0; index < coords.length; index++) merged.position.push(coords[index] + center[index % 3]);
+          merged.normal.push(...piece.attributes.normal.array);
+          merged.uv.push(...piece.attributes.uv.array);
+          piece.dispose();
+        }
+        const geometry = new T.BufferGeometry();
+        geometry.setAttribute("position", new T.Float32BufferAttribute(merged.position, 3));
+        geometry.setAttribute("normal", new T.Float32BufferAttribute(merged.normal, 3));
+        geometry.setAttribute("uv", new T.Float32BufferAttribute(merged.uv, 2));
+        const bars = mesh(layer, geometry, paint, null);
         bars.castShadow = bars.receiveShadow = true;
-        bars.frustumCulled = false;
-        layer.add(bars);
       }
     }
     return { add, finish };
@@ -638,11 +770,12 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
       facadeBox(layers.glass, wall, span - 0.16, opening.height - 0.16, 0.028,
         opening.center, middle, 0.005, colors.glass, null);
 
-      facadeBox(layers.shutter, wall, span + 0.12, 0.16, 0.17, opening.center, top + 0.085, 0.15, colors.shutter);
+      eased(layers.shutter, wall.axis === "x" ? [span + 0.12, 0.16, 0.17] : [0.17, 0.16, span + 0.12],
+        world(wall, opening.center, top + 0.085, 0.15), colors.shutter, 0.016);
       const panel = group(layers.shutter);
       panel.position.set(...world(wall, opening.center, top, 0.157));
       const panelSizes = wall.axis === "x" ? [span - 0.065, opening.height, 0.04] : [0.04, opening.height, span - 0.065];
-      box(panel, panelSizes, [0, -opening.height / 2, 0], colors.shutter);
+      eased(panel, panelSizes, [0, -opening.height / 2, 0], colors.shutter, 0.007);
       const step = opening.height / Math.round(opening.height / 0.13);
       for (let height = step; height < opening.height - 0.02; height += step) {
         const sizes = wall.axis === "x" ? [span - 0.076, 0.012, 0.045] : [0.045, 0.012, span - 0.076];
@@ -686,7 +819,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   const trimRuns = new Map([[partitions, []], [basementRoomLayer, []]]);
   const partition = (layer, start, end, floor, height, paint = colors.interior) => {
     const length = Math.hypot(end[0] - start[0], end[1] - start[1]);
-    const piece = box(layer, [length, height, 0.09], [(start[0] + end[0]) / 2, floor + height / 2, (start[1] + end[1]) / 2], paint);
+    const piece = eased(layer, [length, height, 0.09], [(start[0] + end[0]) / 2, floor + height / 2, (start[1] + end[1]) / 2], paint, 0.011);
     piece.rotation.y = -Math.atan2(end[1] - start[1], end[0] - start[0]);
     const basement = layer === basementRoomLayer;
     const trimHeight = basement ? 0.118 : 0.086;
@@ -737,8 +870,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
       box(staircase, [treadRun, coreHeight, stepTurn.width - 0.12],
         [positionX, top - treadFinish - coreHeight / 2, positionZ], colors.foundation, null);
       const nosing = flight.rise === 15 ? 0 : 0.011;
-      box(staircase, [treadRun + nosing, treadFinish, stepTurn.width - 0.105],
-        [positionX, top - treadFinish / 2, positionZ], colors.oak);
+      eased(staircase, [treadRun + nosing, treadFinish, stepTurn.width - 0.105],
+        [positionX, top - treadFinish / 2, positionZ], colors.oak, 0.006);
     }
   }
   for (let step = 0; step < 5; step += 1) {
@@ -904,8 +1037,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   for (let row = 0; row < 2; row += 1) {
     for (let column = 0; column < 9; column += 1) {
       const positionZ = 1.05 + row * 1.79;
-      const panel = box(solar, [panelWidth, 0.055, panelLength], [(column - 4) * 1.05,
-        ceiling + roofRise - Math.tan(roofAngle) * positionZ + panelStandOff, positionZ], colors.solar, strongEdge);
+      const panel = eased(solar, [panelWidth, 0.055, panelLength], [(column - 4) * 1.05,
+        ceiling + roofRise - Math.tan(roofAngle) * positionZ + panelStandOff, positionZ], colors.solar, 0.012, strongEdge);
       panel.rotation.x = panelAngle;
       panel.userData.rest = panel.position.y;
       for (const edge of [-0.49, 0.49]) {
@@ -955,9 +1088,9 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     if (name.startsWith("Bedroom") || name === "Living room" || name === "Leisure room") {
       const radiator = group(radiators);
       radiator.position.set(center[0], height + 0.09, minZ + 0.24);
-      box(radiator, [0.92, 0.49, 0.09], [0, 0.245, 0], colors.machine);
+      eased(radiator, [0.92, 0.49, 0.09], [0, 0.245, 0], colors.machine, 0.022);
       for (let rib = -6; rib <= 6; rib++) {
-        box(radiator, [0.054, 0.46, 0.025], [rib * 0.068, 0.245, 0.05], colors.slab, null);
+        eased(radiator, [0.054, 0.46, 0.025], [rib * 0.068, 0.245, 0.05], colors.slab, 0.008, null);
       }
     }
     const innerMinX = minX + 0.24, innerMaxX = maxX - 0.24;
@@ -993,7 +1126,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   box(heating, [0.98, 0.13, 1.35], [right + 0.68, -0.02, 2.60], colors.foundation);
   const pumpEarth = group(heating);
   soil(pumpEarth, right + 0.16, site.east, 1.83, south);
-  box(pump, [0.64, 0.94, 1.08], [0, 0, 0], colors.machine, strongEdge);
+  eased(pump, [0.64, 0.94, 1.08], [0, 0, 0], colors.machine, 0.05, strongEdge);
   const fan = group(pump);
   fan.position.set(0.34, 0.01, 0);
   fan.rotation.y = Math.PI / 2;
@@ -1017,13 +1150,45 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     rod(pump, [-0.32, offset, -0.32], [-0.61, offset, -0.32], 0.035, colors.metal);
   }
 
-  const rayMaterial = new T.MeshBasicMaterial({ color: 0xe7a344, transparent: true, opacity: 0.22, depthWrite: false, side: T.DoubleSide });
+  // V3 daylight. The beam fades from the opening and lands as a soft sun patch.
+  function fadeTexture(radial) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 128;
+    const context = canvas.getContext("2d");
+    const fade = radial ? context.createLinearGradient(0, 0, 128, 0) : context.createLinearGradient(0, 128, 0, 0);
+    if (radial) {
+      for (const [stop, alpha] of [[0, 0], [0.12, 1], [0.88, 1], [1, 0]]) fade.addColorStop(stop, `rgba(255,255,255,${alpha})`);
+    } else {
+      for (const [stop, alpha] of [[0, 0.05], [0.55, 0.46], [1, 0.9]]) fade.addColorStop(stop, `rgba(255,255,255,${alpha})`);
+    }
+    context.fillStyle = fade;
+    context.fillRect(0, 0, 128, 128);
+    if (radial) {
+      context.globalCompositeOperation = "destination-in";
+      const across = context.createLinearGradient(0, 0, 0, 128);
+      for (const [stop, alpha] of [[0, 0], [0.16, 1], [0.84, 1], [1, 0]]) across.addColorStop(stop, `rgba(0,0,0,${alpha})`);
+      context.fillStyle = across;
+      context.fillRect(0, 0, 128, 128);
+    }
+    return new T.CanvasTexture(canvas);
+  }
+  const rayMaterial = new T.MeshBasicMaterial({ color: 0xffe3a6, map: fadeTexture(false), transparent: true,
+    opacity: 0.5, depthWrite: false, side: T.DoubleSide });
   const rayPoints = new Float32Array([-5.08, mainY + 1.64, south + 0.1, -3.42, mainY + 1.64, south + 0.1,
     -2.78, mainY + 0.04, south - 2.8, -4.44, mainY + 0.04, south - 2.8]);
   const rayGeometry = new T.BufferGeometry();
   rayGeometry.setAttribute("position", new T.BufferAttribute(rayPoints, 3));
+  rayGeometry.setAttribute("uv", new T.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
   rayGeometry.setIndex([0, 1, 2, 0, 2, 3]);
   mesh(daylight, rayGeometry, rayMaterial, null);
+  const patchGeometry = new T.BufferGeometry();
+  patchGeometry.setAttribute("position", new T.Float32BufferAttribute([
+    -5.08, mainY + 0.018, south - 0.12, -3.42, mainY + 0.018, south - 0.12,
+    -2.78, mainY + 0.018, south - 2.8, -4.44, mainY + 0.018, south - 2.8], 3));
+  patchGeometry.setAttribute("uv", new T.Float32BufferAttribute([0, 0, 0, 1, 1, 1, 1, 0], 2));
+  patchGeometry.setIndex([0, 2, 1, 0, 3, 2]);
+  mesh(daylight, patchGeometry, new T.MeshBasicMaterial({ color: 0xfff0c8, map: fadeTexture(true),
+    transparent: true, opacity: 0.62, depthWrite: false, side: T.DoubleSide }), null);
   const highlightOpening = box(daylight, [1.80, 2.15, 0.02], [-4.25, mainY + 1.075, south + 0.095],
     new T.MeshBasicMaterial({ color: 0xe5b051, transparent: true, opacity: 0.28, depthWrite: false }), null);
 
@@ -1177,8 +1342,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   function setSun(options) {
     if (!options) {
       sunlight.position.set(-5.5, 14, 8);
-      sunlight.intensity = 0.61;
-      sunlight.color.setHex(0xfff6e8);
+      sunlight.intensity = 0.78;
+      sunlight.color.setHex(0xffefd9);
     } else {
       sunStudy = options;
       const radians = Math.PI / 180;
