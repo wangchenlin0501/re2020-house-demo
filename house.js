@@ -62,6 +62,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
     color: asLinear(color), roughness: 0.94, ...surface,
   });
 
+  const occlusion = !compactScreen && window.createAmbientOcclusion
+    ? window.createAmbientOcclusion(T, renderer, scene) : null;
   const textures = window.createHouseTextures(T, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
   const surface = (color, texture, bumpScale, roughness = 0.9) =>
     material(color, { map: texture, bumpMap: texture, bumpScale, roughness });
@@ -1368,6 +1370,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
       shadowState = stateStart;
     }
     renderer.render(scene, sharedCamera || camera);
+    occlusion?.apply(sharedCamera || camera, frameWidth, frameHeight);
     if (peer) peer.sync(camera);
     if (!reference && (cameraMove || elapsed < featureDelay + settleTime
       || (!motionPreference.matches && lastShadowFrame < settledAt))) schedule();
