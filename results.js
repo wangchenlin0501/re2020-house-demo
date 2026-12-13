@@ -23,12 +23,12 @@ window.re2020 = {
   // Shared exterior and interior wall material groups are split by added insulation volume.
   insulationCarbon: { facade: 458.00, floor: 542.14, attic: 3167.60, leisure: 127.02, basement: 83.40, stairs: 151.86 },
   insulation: [
-    { key: "facade", label: "Exterior walls", change: "8 → 20 cm EPS", description: "Added inside the exposed ground-floor façades. The west party wall keeps its existing construction.", camera: [10, 10, 20], focus: [-0.3, 1.65, -1.2], size: 12.2 },
+    { key: "facade", label: "Exterior walls", change: "8 → 20 cm EPS", description: "Added inside the exposed ground-floor façades. The west party wall keeps its existing construction.", camera: [14, 5.5, 4], focus: [5.2, 1.75, -3.3], size: 4.6 },
     { key: "floor", label: "Ground floor", change: "6 → 16 cm EPS", description: "Insulation below the heated floor over the crawlspace and unheated basement.", section: "floor-cut", camera: [12, 2.8, 19], focus: [2.3, 0.40, 3.7], size: 3.6 },
-    { key: "attic", label: "Attic ceiling", change: "8.1 → 40 cm rock wool", description: "The insulation belongs to the ceiling below the unheated attic.", camera: [11, 14, 19], focus: [0, 2.45, -1.45], size: 11.7 },
-    { key: "leisure", label: "Leisure room", change: "4 → 20 cm EPS", description: "Added to the exterior walls around the heated basement leisure room.", section: "east-cut", camera: [25, 6.3, 7], focus: [3.8, -0.58, -2.0], size: 8.5 },
-    { key: "basement", label: "Basement partitions", change: "4 → 10 cm EPS", description: "Added at the boundary between the heated leisure room and the unheated basement spaces.", section: "east-cut", camera: [24, 7.2, 9], focus: [3.25, -0.56, -1.75], size: 9.0 },
-    { key: "stairs", label: "Stairwell partitions", change: "0 → 10 cm EPS", description: "Added where heated ground-floor rooms meet the unheated stairwell.", section: "plan-cut", camera: [-3.0, 11.5, 4.0], focus: [5.1, 0.6, 0.4], size: 5.2 },
+    { key: "attic", label: "Attic ceiling", change: "8.1 → 40 cm rock wool", description: "The insulation belongs to the ceiling below the unheated attic.", camera: [13, 6.5, 9], focus: [4.8, 2.8, -3.5], size: 3.7 },
+    { key: "leisure", label: "Leisure room", change: "4 → 20 cm EPS", description: "Added to the exterior walls around the heated basement leisure room.", section: "east-cut", camera: [16, 3.5, 10], focus: [4.4, -1.0, -3.6], size: 3.8 },
+    { key: "basement", label: "Basement partitions", change: "4 → 10 cm EPS", description: "Added at the boundary between the heated leisure room and the unheated basement spaces.", section: "east-cut", camera: [16, 4.5, 10], focus: [4.0, -1.44, -1.6], size: 4.0 },
+    { key: "stairs", label: "Stairwell partitions", change: "0 → 10 cm EPS", description: "Added where heated ground-floor rooms meet the unheated stairwell.", section: "plan-cut", camera: [-3.0, 11.5, 4.0], focus: [5.15, 0.84, 0.51], size: 3.6 },
   ],
   metrics: [
     { name: "Bbio", unit: "pts", series: "Bbio" },

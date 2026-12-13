@@ -148,4 +148,5 @@ window.re2020Dictionary = {
   "Basement stairs · unheated": ["Escalier · non chauffé", "地下楼梯 · 非采暖"],
   "Leisure room · heated": ["Pièce de loisir · chauffée", "活动室 · 采暖"],
   "Crawl space": ["Vide sanitaire", "架空层"],
+  "Neighbouring house": ["Maison voisine", "邻居住宅"],
 };

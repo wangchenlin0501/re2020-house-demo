@@ -826,6 +826,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
   heatZones.forEach((zone) => addZone(zone, true));
   coldRooms.forEach((zone) => addZone(zone, false));
   markers.push({ label: "Crawl space", coords: [(left + split) / 2, 0.22, south - 0.08], lower: true });
+  markers.push({ label: "Neighbouring house", coords: [left - 2.13, ceiling + 0.28, 0.6], neighbor: true });
 
   const pump = group(heating);
   pump.position.set(right + 0.68, 0.51, 2.60);
@@ -905,6 +906,7 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
       tag.dataset.level = "dimension";
       tag.dataset.size = marker.dimension;
     }
+    else if (marker.neighbor) tag.dataset.level = "neighbor";
     else if (marker.lower) tag.dataset.level = "lower";
     labelLayer.append(tag);
     marker.tag = tag;
@@ -1307,8 +1309,8 @@ window.createHouse = function createHouse(container, labelLayer, northArrow, mot
         if (marker.tag.textContent !== label) marker.tag.textContent = label;
       }
       const show = marker.dimension ? glazed
-        : cut && labelsVisible && cutAmount > 0.80;
-      marker.tag.hidden = !show || overlaps || x < halfWidth || x > frameWidth - halfWidth || y < 48 || y > frameHeight - 59;
+        : cut && labelsVisible && cutAmount > 0.80 && (!marker.neighbor || neighbors.visible);
+      marker.tag.hidden = !show || overlaps || x < halfWidth || x > frameWidth - halfWidth || y < (marker.neighbor ? 26 : 48) || y > frameHeight - 59;
       if (!marker.tag.hidden) {
         marker.tag.style.left = `${x}px`;
         marker.tag.style.top = `${y}px`;
