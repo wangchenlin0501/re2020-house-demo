@@ -1,7 +1,7 @@
 "use strict";
 
 const prefix = "re2020-house-" + self.registration.scope + "-";
-const release = prefix + "walkthrough-7";
+const release = prefix + "walkthrough-8";
 const home = new URL("index.html", self.registration.scope).href;
 
 self.addEventListener("install", event => {

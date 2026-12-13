@@ -242,6 +242,8 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
   .metric dd strong { font-size: 21px; }
 }
 .compact-tool-icon, .short-label { display: none; }
+.credit { margin-top: 4px; color: var(--quiet); font-size: 11px; line-height: 13px; }
+.credit small { font-size: inherit; }
 
 @media (max-width: 920px) {
   .sheet {
